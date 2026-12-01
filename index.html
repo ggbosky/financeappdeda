@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moje peníze</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --text: #161616;
+    --muted: #444444;
+    --line: #c4bdae;
+    --green: #1b6532;
+    --green-bg: #e2f1e6;
+    --red: #9e2a16;
+    --red-bg: #fbe5df;
+    --blue: #1b4c8c;
+    --blue-bg: #e3ecf8;
+    --yellow-bg: #fff3c4;
+    --yellow-line: #b89400;
+    --focus: #f0a500;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.45;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 12px 16px 80px; }
+  h1 { font-size: 2.1rem; margin: 0.2em 0 0.1em; }
+  h2 { font-size: 1.45rem; margin: 0 0 0.7em; }
+  p { margin: 0.5em 0; }
+  [hidden] { display: none !important; }
+
+  .card {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+    margin: 18px 0;
+  }
+
+  /* ---------- Tlačítka ---------- */
+  button {
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 600;
+    min-height: 58px;
+    padding: 10px 22px;
+    border-radius: 12px;
+    border: 2px solid #3a3a3a;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  button.small { min-height: 48px; font-size: 0.95rem; padding: 8px 16px; }
+  button.big { min-height: 66px; font-size: 1.15rem; padding: 12px 26px; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 4px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .btn-blue  { background: var(--blue);  border-color: var(--blue);  color: #fff; }
+  .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-red   { background: var(--red);   border-color: var(--red);   color: #fff; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+
+  /* ---------- Hlavička ---------- */
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+  .status { font-size: 1rem; color: var(--green); font-weight: 600; }
+  .status.bad { color: var(--red); }
+
+  .notice {
+    background: var(--yellow-bg);
+    border: 2px solid var(--yellow-line);
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin: 16px 0;
+  }
+  .notice.danger { background: var(--red-bg); border-color: var(--red); }
+
+  /* ---------- Měsíc ---------- */
+  .monthnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .monthname { font-size: 1.9rem; font-weight: 700; text-align: center; flex: 1; }
+  .center { text-align: center; margin-top: 10px; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .sum {
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 18px;
+  }
+  .sum .label { font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .sum .value { font-size: 1.7rem; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+  .sum.in  { background: var(--green-bg); border-color: var(--green); }
+  .sum.in .value { color: var(--green); }
+  .sum.out { background: var(--red-bg); border-color: var(--red); }
+  .sum.out .value { color: var(--red); }
+  .sum.end { background: var(--blue-bg); border-color: var(--blue); }
+  .sum.end .value { color: var(--blue); font-size: 2rem; }
+  .sum.end .value.neg { color: var(--red); }
+  .sum button { margin-top: 8px; }
+  .formula {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 1.05rem;
+    color: var(--muted);
+  }
+
+  /* ---------- Formulář ---------- */
+  label { display: block; font-weight: 700; margin: 18px 0 6px; font-size: 1.1rem; }
+  .opt { font-weight: 400; color: var(--muted); font-size: 0.95rem; }
+  input {
+    font: inherit;
+    font-size: 1.2rem;
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 14px;
+    border: 2px solid #555;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--text);
+  }
+  input[type="date"] { max-width: 260px; }
+  .typepick { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .typepick legend { font-weight: 700; font-size: 1.1rem; margin-bottom: 8px; padding: 0; }
+  .type { min-height: 84px; font-size: 1.4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+  .type small { font-size: 0.85rem; font-weight: 400; margin-top: 4px; }
+  .type-in  { border-color: var(--green); color: var(--green); }
+  .type-out { border-color: var(--red);   color: var(--red); }
+  .type-in[aria-pressed="true"]  { background: var(--green); color: #fff; }
+  .type-out[aria-pressed="true"] { background: var(--red);   color: #fff; }
+  .type[aria-pressed="true"]::before { content: "✓ vybráno"; font-size: 0.8rem; font-weight: 600; margin-bottom: 2px; }
+
+  .daterow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .daterow input { flex: 0 1 260px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .chips button { min-height: 50px; font-size: 1rem; font-weight: 500; border-width: 2px; border-color: #777; background: #f7f5f0; }
+  .amountrow { display: flex; align-items: center; gap: 10px; max-width: 360px; }
+  .amountrow span { font-size: 1.3rem; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 1rem; margin-top: 6px; min-height: 1.4em; }
+  .error { color: var(--red); font-weight: 700; background: var(--red-bg); border: 2px solid var(--red); border-radius: 10px; padding: 12px 16px; margin-top: 16px; }
+  .ok { color: var(--green); font-weight: 700; margin-top: 12px; min-height: 1.4em; font-size: 1.1rem; }
+  #formCard.editing { border-color: var(--blue); border-width: 4px; }
+  .btn-save-in  { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-save-out { background: var(--red);   border-color: var(--red);   color: #fff; }
+
+  /* ---------- Seznam položek ---------- */
+  .empty { color: var(--muted); font-size: 1.1rem; padding: 10px 0; }
+  .row {
+    display: grid;
+    grid-template-columns: 110px 1fr auto;
+    gap: 6px 16px;
+    align-items: center;
+    padding: 14px 4px;
+    border-top: 2px solid #e6e1d6;
+  }
+  .row:first-child { border-top: 0; }
+  .row.editing { background: var(--blue-bg); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
+  .row .date { font-weight: 700; }
+  .row .date small { display: block; font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+  .row .desc { font-size: 1.15rem; font-weight: 600; word-break: break-word; }
+  .row .desc small { display: block; font-weight: 400; color: var(--muted); font-size: 0.95rem; }
+  .row .amt { font-size: 1.3rem; font-weight: 700; text-align: right; white-space: nowrap; }
+  .row .amt.in { color: var(--green); }
+  .row .amt.out { color: var(--red); }
+  .row .actions { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+  .row .confirm { grid-column: 1 / 4; }
+
+  /* ---------- Malé obrazovky ---------- */
+  @media (max-width: 620px) {
+    html { font-size: 18px; }
+    .summary { grid-template-columns: 1fr; }
+    .monthname { font-size: 1.5rem; }
+    .monthnav button { padding: 10px 12px; }
+    .row { grid-template-columns: 1fr auto; }
+    .row .date { grid-column: 1 / 3; }
+    .row .actions { grid-column: 1 / 3; justify-content: flex-start; }
+    .row .confirm { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <header class="top">
+    <h1>Moje peníze</h1>
+    <div id="saveStatus" class="status" aria-live="polite"></div>
+  </header>
+
+  <div id="backupWarn" class="notice" hidden></div>
+
+  <!-- ===== Úvodní obrazovka (jen při prvním spuštění) ===== -->
+  <section id="welcome" class="card" hidden>
+    <h2>Vítejte!</h2>
+    <p>Sem si můžete zapisovat, kolik peněz <strong>přišlo</strong> (třeba důchod) a kolik se <strong>utratilo</strong> (nákupy, léky, elektřina…).</p>
+    <p>Všechno se ukládá samo v tomto počítači. Nemusíte se nikam registrovat.</p>
+    <p><strong>Jak chcete začít?</strong></p>
+    <div class="btnrow">
+      <button class="btn-blue big" data-action="start-sample">Vyzkoušet s ukázkovými položkami</button>
+      <button class="big" data-action="start-clean">Začít načisto</button>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+
+    <!-- ===== Měsíční přehled ===== -->
+    <section class="card" aria-labelledby="monthName">
+      <div class="monthnav">
+        <button data-action="prev-month" aria-label="Předchozí měsíc">◀ Předchozí</button>
+        <div class="monthname" id="monthName"></div>
+        <button data-action="next-month" aria-label="Další měsíc">Další ▶</button>
+      </div>
+      <div class="center"><button id="thisMonthBtn" class="small" data-action="this-month">Zpět na tento měsíc</button></div>
+      <div class="summary" id="summary"></div>
+      <div class="formula" id="formula"></div>
+    </section>
+
+    <!-- ===== Zápis položky ===== -->
+    <section class="card" id="formCard">
+      <h2 id="formTitle">Zapsat novou položku</h2>
+      <form id="itemForm" novalidate autocomplete="off">
+        <fieldset class="typepick">
+          <legend>Co zapisujete?</legend>
+          <button type="button" class="type type-in" data-type="prijem" aria-pressed="false">+ Příjem<small>peníze přišly</small></button>
+          <button type="button" class="type type-out" data-type="vydaj" aria-pressed="true">− Výdaj<small>peníze odešly</small></button>
+        </fieldset>
+
+        <label for="fDate">Datum</label>
+        <div class="daterow">
+          <input type="date" id="fDate">
+          <button type="button" class="small" data-action="date-today">Dnes</button>
+          <button type="button" class="small" data-action="date-yesterday">Včera</button>
+        </div>
+
+        <label for="fDesc">Položka (co to bylo)</label>
+        <div class="chips" id="chips"></div>
+        <input id="fDesc" list="descList" maxlength="60" placeholder="např. Nákup v Albertu">
+        <datalist id="descList"></datalist>
+
+        <label for="fAmount">Kolik (Kč)</label>
+        <div class="amountrow">
+          <input id="fAmount" inputmode="decimal" placeholder="např. 450">
+          <span>Kč</span>
+        </div>
+        <div class="hint" id="amountHint"></div>
+
+        <label for="fNote">Poznámka <span class="opt">(nemusíte vyplňovat)</span></label>
+        <input id="fNote" maxlength="120" placeholder="např. za leden">
+
+        <div id="formError" class="error" role="alert" hidden></div>
+
+        <div class="btnrow">
+          <button type="submit" class="big btn-save-out" id="saveBtn">Uložit položku</button>
+          <button type="button" class="big" id="cancelEditBtn" data-action="cancel-edit" hidden>Zrušit úpravu</button>
+        </div>
+        <div id="formOk" class="ok" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <!-- ===== Seznam položek ===== -->
+    <section class="card">
+      <h2 id="listTitle">Položky v měsíci</h2>
+      <div id="list"></div>
+    </section>
+
+    <!-- ===== Záloha ===== -->
+    <section class="card">
+      <h2>Záloha dat</h2>
+      <p>Záloha je soubor, který si uložíte do počítače nebo na flashku. Kdyby se něco stalo s prohlížečem, z&nbsp;něj se všechno obnoví.</p>
+      <p id="backupInfo"></p>
+      <div class="btnrow">
+        <button class="btn-blue big" data-action="backup">⬇ Stáhnout zálohu</button>
+        <button class="big" data-action="restore">⬆ Nahrát zálohu</button>
+      </div>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+      <div id="restoreBox" class="notice" hidden></div>
+      <div class="btnrow">
+        <button class="small" data-action="csv">Stáhnout tabulku pro Excel (CSV)</button>
+      </div>
+    </section>
+
+    <!-- ===== Nastavení ===== -->
+    <section class="card">
+      <h2>Nastavení</h2>
+      <label for="startBal">Peníze na začátku <span class="opt">(kolik jste měl, než jste začal zapisovat)</span></label>
+      <div class="amountrow">
+        <input id="startBal" inputmode="decimal">
+        <span>Kč</span>
+      </div>
+      <div class="btnrow">
+        <button class="btn-green" data-action="save-start">Uložit částku</button>
+      </div>
+      <div class="ok" id="startOk" aria-live="polite"></div>
+
+      <hr style="border:0;border-top:2px solid #e6e1d6;margin:24px 0">
+
+      <div class="btnrow">
+        <button class="small" data-action="ask-sample">Načíst ukázková data</button>
+        <button class="small" data-action="ask-reset">Smazat všechno a začít znovu</button>
+      </div>
+      <div id="settingsBox" class="notice danger" hidden></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     Pomocné funkce
+     ============================================================ */
+  var STORAGE_KEY = "moje-penize-v1";
+  var BACKUP_DAYS = 30; // po kolika dnech připomenout zálohu
+
+  var MONTHS = ["Leden", "Únor", "Březen", "Duben", "Květen", "Červen",
+                "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"];
+  var WEEKDAYS = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
+
+  var QUICK = {
+    prijem: ["Důchod", "Vrácené peníze", "Dar", "Jiný příjem"],
+    vydaj: ["Nákup potravin", "Léky", "Elektřina", "Plyn", "Nájem", "Telefon", "Doprava", "Lékař"]
+  };
+
+  var nf0 = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 0 });
+  var nf2 = new Intl.NumberFormat("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDate(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function todayIso() { return isoDate(new Date()); }
+  function currentYM() { return todayIso().slice(0, 7); }
+  function addMonths(ym, n) {
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1);
+  }
+  function monthLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4); }
+  function parseIso(s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
+  function czDate(s) { var d = parseIso(s); return d.getDate() + ". " + (d.getMonth() + 1) + ". " + d.getFullYear(); }
+  function weekday(s) { return WEEKDAYS[parseIso(s).getDay()]; }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // Počítáme v haléřích (celá čísla), aby nevznikaly chyby zaokrouhlení.
+  function toH(kc) { return Math.round(kc * 100); }
+  function fmtH(h, withSign) {
+    var a = Math.abs(h);
+    var s = (a % 100 ? nf2.format(a / 100) : nf0.format(a / 100)) + " Kč";
+    if (h < 0) return "− " + s;
+    if (withSign && h > 0) return "+ " + s;
+    return s;
+  }
+  function fmtKc(kc) { return fmtH(toH(kc)); }
+
+  // Převede text jako "1 200,50" nebo "1200 Kč" na číslo. Vrací null, když to nejde.
+  function parseAmount(str, allowZeroOrNegative) {
+    var s = String(str || "").replace(/[\s  ]/g, "").replace(/kč/i, "").replace(",", ".");
+    var re = allowZeroOrNegative ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/;
+    if (!re.test(s)) return null;
+    var n = parseFloat(s);
+    if (!isFinite(n) || n > 100000000) return null;
+    if (!allowZeroOrNegative && n <= 0) return null;
+    return n;
+  }
+
+  /* ============================================================
+     Data a ukládání
+     ============================================================ */
+  // Struktura dat:
+  // { version: 1, startBalance: číslo (Kč), lastBackup: ISO čas | null,
+  //   items: [{ id, date: "RRRR-MM-DD", type: "prijem"|"vydaj", desc, amount (Kč), note }] }
+  var data = null;
+  var storageOk = true;
+  var lastSavedAt = null;
+
+  function validItem(it) {
+    return it && typeof it === "object" &&
+      typeof it.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.date) &&
+      (it.type === "prijem" || it.type === "vydaj") &&
+      typeof it.desc === "string" && it.desc.trim() !== "" &&
+      typeof it.amount === "number" && isFinite(it.amount) && it.amount > 0;
+  }
+
+  function normalize(d) {
+    if (!d || typeof d !== "object" || !Array.isArray(d.items)) return null;
+    var items = [];
+    for (var i = 0; i < d.items.length; i++) {
+      var it = d.items[i];
+      if (!validItem(it)) return null;
+      items.push({
+        id: typeof it.id === "string" && it.id ? it.id : newId(),
+        date: it.date, type: it.type,
+        desc: it.desc.trim().slice(0, 60),
+        amount: Math.round(it.amount * 100) / 100,
+        note: typeof it.note === "string" ? it.note.slice(0, 120) : ""
+      });
+    }
+    var sb = typeof d.startBalance === "number" && isFinite(d.startBalance) ? d.startBalance : 0;
+    return { version: 1, startBalance: sb, lastBackup: d.lastBackup || null, items: items };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return normalize(JSON.parse(raw));
+    } catch (e) {
+      storageOk = false;
+      return null;
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      storageOk = true;
+      lastSavedAt = new Date();
+    } catch (e) {
+      storageOk = false;
+    }
+    renderStatus();
+  }
+
+  function sampleData() {
+    var now = new Date();
+    var items = [];
+    for (var back = 2; back >= 0; back--) {
+      var first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      var y = first.getFullYear(), m = first.getMonth() + 1;
+      var add = function (day, type, desc, amount, note) {
+        if (back === 0 && day > now.getDate()) return; // nic v budoucnu
+        items.push({ id: newId(), date: y + "-" + pad(m) + "-" + pad(day), type: type, desc: desc, amount: amount, note: note || "" });
+      };
+      add(1, "vydaj", "Nákup v pekárně", 86);
+      add(3, "vydaj", "Nájem", 6500, "včetně služeb");
+      add(5, "vydaj", "Nákup v Albertu", 684);
+      add(8, "vydaj", "Léky", 450, "lékárna u náměstí");
+      add(10, "prijem", "Důchod", 18500);
+      add(12, "vydaj", "Elektřina", 1200, "záloha");
+      add(14, "vydaj", "Nákup v Albertu", 923);
+      add(18, "vydaj", "Telefon", 300);
+      add(21, "vydaj", "Nákup potravin", 1245);
+      add(25, "vydaj", "Plyn", 950);
+      if (back === 1) add(27, "prijem", "Dar", 1000, "od vnoučat");
+    }
+    return { version: 1, startBalance: 12000, lastBackup: null, items: items };
+  }
+
+  /* ============================================================
+     Výpočty
+     ============================================================ */
+  function signedH(it) { return it.type === "prijem" ? toH(it.amount) : -toH(it.amount); }
+
+  function monthStats(ym) {
+    var opening = toH(data.startBalance), inc = 0, out = 0, hasEarlier = false;
+    var firstDay = ym + "-01";
+    data.items.forEach(function (it) {
+      if (it.date < firstDay) { opening += signedH(it); hasEarlier = true; }
+      else if (it.date.slice(0, 7) === ym) {
+        if (it.type === "prijem") inc += toH(it.amount); else out += toH(it.amount);
+      }
+    });
+    return { opening: opening, income: inc, expense: out, closing: opening + inc - out, hasEarlier: hasEarlier };
+  }
+
+  function monthItems(ym) {
+    return data.items
+      .map(function (it, idx) { return { it: it, idx: idx }; })
+      .filter(function (x) { return x.it.date.slice(0, 7) === ym; })
+      .sort(function (a, b) { return a.it.date < b.it.date ? -1 : a.it.date > b.it.date ? 1 : a.idx - b.idx; })
+      .map(function (x) { return x.it; });
+  }
+
+  // Naposledy použitá částka pro danou položku (pro předvyplnění, např. Důchod)
+  function lastAmountFor(desc, type) {
+    var key = desc.trim().toLowerCase(), best = null;
+    data.items.forEach(function (it) {
+      if (it.type === type && it.desc.toLowerCase() === key && (!best || it.date >= best.date)) best = it;
+    });
+    return best ? best.amount : null;
+  }
+
+  function frequentDescs(type) {
+    var counts = {};
+    data.items.forEach(function (it) {
+      if (it.type !== type) return;
+      counts[it.desc] = (counts[it.desc] || 0) + 1;
+    });
+    return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+  }
+
+  /* ============================================================
+     Stav obrazovky
+     ============================================================ */
+  var viewMonth = currentYM();
+  var formType = "vydaj";
+  var editingId = null;
+  var confirmDeleteId = null;
+  var pendingImport = null;
+
+  /* ============================================================
+     Vykreslení
+     ============================================================ */
+  function render() {
+    var hasData = !!data;
+    $("welcome").hidden = hasData;
+    $("app").hidden = !hasData;
+    renderStatus();
+    if (!hasData) { $("backupWarn").hidden = true; return; }
+    renderMonth();
+    renderList();
+    renderFormType();
+    renderBackupInfo();
+  }
+
+  function renderStatus() {
+    var el = $("saveStatus");
+    if (!storageOk) {
+      el.className = "status bad";
+      el.textContent = "⚠ Pozor: data se nepodařilo uložit! Stáhněte si zálohu.";
+      return;
+    }
+    el.className = "status";
+    if (!data) { el.textContent = ""; return; }
+    var t = lastSavedAt ? " (" + pad(lastSavedAt.getHours()) + ":" + pad(lastSavedAt.getMinutes()) + ")" : "";
+    el.textContent = "✓ Vše je uloženo v tomto počítači" + t;
+  }
+
+  function renderMonth() {
+    var s = monthStats(viewMonth);
+    $("monthName").textContent = monthLabel(viewMonth);
+    $("thisMonthBtn").hidden = viewMonth === currentYM();
+
+    var firstMonthNote = !s.hasEarlier
+      ? '<div><button class="small" data-action="goto-start">Změnit počáteční částku</button></div>'
+      : "";
+
+    $("summary").innerHTML =
+      '<div class="sum"><div class="label">Na začátku měsíce</div><div class="value">' + fmtH(s.opening) + "</div>" + firstMonthNote + "</div>" +
+      '<div class="sum in"><div class="label">Přišlo (příjmy)</div><div class="value">' + fmtH(s.income, true) + "</div></div>" +
+      '<div class="sum out"><div class="label">Odešlo (výdaje)</div><div class="value">' + (s.expense ? fmtH(-s.expense) : fmtH(0)) + "</div></div>" +
+      '<div class="sum end"><div class="label">Na konci měsíce zbývá</div><div class="value' + (s.closing < 0 ? " neg" : "") + '">' + fmtH(s.closing) + "</div></div>";
+
+    $("formula").textContent =
+      fmtH(s.opening) + "  +  " + fmtH(s.income) + "  −  " + fmtH(s.expense) + "  =  " + fmtH(s.closing);
+  }
+
+  function renderList() {
+    var items = monthItems(viewMonth);
+    $("listTitle").textContent = "Položky – " + monthLabel(viewMonth);
+    if (!items.length) {
+      $("list").innerHTML = '<p class="empty">V tomto měsíci zatím nic není zapsáno.</p>';
+      return;
+    }
+    $("list").innerHTML = items.map(function (it) {
+      var cls = it.type === "prijem" ? "in" : "out";
+      var amt = it.type === "prijem" ? fmtKc(it.amount).replace(/^/, "+ ") : "− " + fmtKc(it.amount);
+      var d = parseIso(it.date);
+      var actions;
+      if (confirmDeleteId === it.id) {
+        actions =
+          '<div class="confirm notice danger"><strong>Opravdu smazat „' + esc(it.desc) + '“ (' + esc(fmtKc(it.amount)) + ')?</strong>' +
+          '<div class="btnrow">' +
+          '<button class="btn-red" data-action="confirm-delete" data-id="' + esc(it.id) + '">Ano, smazat</button>' +
+          '<button data-action="cancel-delete">Ne, nechat</button></div></div>';
+      } else {
+        actions =
+          '<div class="actions">' +
+          '<button class="small" data-action="edit" data-id="' + esc(it.id) + '">✎ Upravit</button>' +
+          '<button class="small" data-action="ask-delete" data-id="' + esc(it.id) + '">Smazat</button></div>';
+      }
+      return '<div class="row' + (editingId === it.id ? " editing" : "") + '">' +
+        '<div class="date">' + d.getDate() + ". " + (d.getMonth() + 1) + ".<small>" + weekday(it.date) + "</small></div>" +
+        '<div class="desc">' + esc(it.desc) + (it.note ? "<small>" + esc(it.note) + "</small>" : "") +
+        (it.type === "prijem" ? "<small>příjem</small>" : "") + "</div>" +
+        '<div class="amt ' + cls + '">' + amt + "</div>" +
+        actions + "</div>";
+    }).join("");
+  }
+
+  function renderFormType() {
+    document.querySelectorAll(".type").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-type") === formType ? "true" : "false");
+    });
+    var saveBtn = $("saveBtn");
+    saveBtn.className = "big " + (formType === "prijem" ? "btn-save-in" : "btn-save-out");
+    saveBtn.textContent = editingId ? "Uložit změny" : (formType === "prijem" ? "Uložit příjem" : "Uložit výdaj");
+
+    // Rychlé volby: základní + často používané vlastní
+    var list = QUICK[formType].slice();
+    frequentDescs(formType).forEach(function (d) {
+      if (list.length < QUICK[formType].length + 4 &&
+          !list.some(function (x) { return x.toLowerCase() === d.toLowerCase(); })) list.push(d);
+    });
+    $("chips").innerHTML = list.map(function (d) {
+      return '<button type="button" data-action="chip" data-desc="' + esc(d) + '">' + esc(d) + "</button>";
+    }).join("");
+
+    var all = {};
+    data.items.forEach(function (it) { all[it.desc] = true; });
+    QUICK.prijem.concat(QUICK.vydaj).forEach(function (d) { all[d] = true; });
+    $("descList").innerHTML = Object.keys(all).sort(function (a, b) { return a.localeCompare(b, "cs"); })
+      .map(function (d) { return '<option value="' + esc(d) + '">'; }).join("");
+  }
+
+  function renderBackupInfo() {
+    var lb = data.lastBackup ? new Date(data.lastBackup) : null;
+    $("backupInfo").innerHTML = lb
+      ? "Poslední záloha: <strong>" + czDate(isoDate(lb)) + "</strong>"
+      : "Zatím jste zálohu nestáhl.";
+
+    var warn = $("backupWarn");
+    var old = !lb || (Date.now() - lb.getTime()) > BACKUP_DAYS * 86400000;
+    if (data.items.length && old) {
+      warn.hidden = false;
+      warn.innerHTML = "<strong>Tip:</strong> " +
+        (lb ? "Poslední záloha je starší než " + BACKUP_DAYS + " dní." : "Zatím nemáte žádnou zálohu.") +
+        ' Je dobré si ji občas stáhnout.<div class="btnrow"><button class="btn-blue" data-action="backup">⬇ Stáhnout zálohu teď</button></div>';
+    } else {
+      warn.hidden = true;
+    }
+    $("startBal").value = nf2.format(data.startBalance).replace(/,00$/, "");
+  }
+
+  function updateAmountHint() {
+    var v = $("fAmount").value.trim();
+    var hint = $("amountHint");
+    if (!v) { if (!hint.dataset.keep) hint.textContent = ""; return; }
+    delete hint.dataset.keep;
+    var n = parseAmount(v);
+    hint.textContent = n === null ? "Napište jen číslo, např. 450 nebo 1250,50" : "= " + fmtKc(n);
+  }
+
+  /* ============================================================
+     Formulář
+     ============================================================ */
+  function resetForm(keepDate) {
+    editingId = null;
+    if (!keepDate) $("fDate").value = todayIso();
+    $("fDesc").value = "";
+    $("fAmount").value = "";
+    $("fNote").value = "";
+    $("amountHint").textContent = "";
+    $("formError").hidden = true;
+    $("formTitle").textContent = "Zapsat novou položku";
+    $("cancelEditBtn").hidden = true;
+    $("formCard").classList.remove("editing");
+  }
+
+  function showError(msg, focusId) {
+    var e = $("formError");
+    e.textContent = msg;
+    e.hidden = false;
+    $("formOk").textContent = "";
+    if (focusId) $(focusId).focus();
+  }
+
+  function submitForm(ev) {
+    ev.preventDefault();
+    $("formError").hidden = true;
+    var date = $("fDate").value;
+    var desc = $("fDesc").value.trim();
+    var amount = parseAmount($("fAmount").value);
+    var note = $("fNote").value.trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return showError("Vyberte prosím datum.", "fDate");
+    if (!desc) return showError("Napište, co to bylo (například „Nákup“ nebo „Důchod“).", "fDesc");
+    if (amount === null) return showError("Napište částku v korunách, například 450.", "fAmount");
+
+    var item;
+    if (editingId) {
+      item = data.items.find(function (x) { return x.id === editingId; });
+      if (!item) { resetForm(); return; }
+      item.date = date; item.type = formType; item.desc = desc; item.amount = amount; item.note = note;
+    } else {
+      item = { id: newId(), date: date, type: formType, desc: desc, amount: amount, note: note };
+      data.items.push(item);
+    }
+    var wasEdit = !!editingId;
+    save();
+    viewMonth = date.slice(0, 7);
+    resetForm(true);
+    render();
+    $("formOk").textContent = (wasEdit ? "✓ Změny uloženy: " : "✓ Uloženo: ") + desc + " " +
+      (formType === "prijem" ? "+" : "−") + " " + fmtKc(amount) + " (" + czDate(date) + ")";
+    if (wasEdit) $("list").scrollIntoView({ block: "start" });
+  }
+
+  function startEdit(id) {
+    var it = data.items.find(function (x) { return x.id === id; });
+    if (!it) return;
+    editingId = id;
+    confirmDeleteId = null;
+    formType = it.type;
+    $("fDate").value = it.date;
+    $("fDesc").value = it.desc;
+    $("fAmount").value = nf2.format(it.amount).replace(/,00$/, "");
+    $("fNote").value = it.note || "";
+    $("formTitle").textContent = "Upravit položku";
+    $("cancelEditBtn").hidden = false;
+    $("formCard").classList.add("editing");
+    $("formError").hidden = true;
+    $("formOk").textContent = "";
+    updateAmountHint();
+    render();
+    $("formCard").scrollIntoView({ block: "start" });
+  }
+
+  /* ============================================================
+     Záloha, obnova, CSV
+     ============================================================ */
+  function download(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function doBackup() {
+    data.lastBackup = new Date().toISOString();
+    var copy = JSON.parse(JSON.stringify(data));
+    copy.app = "Moje peníze";
+    download("penize-zaloha-" + todayIso() + ".json", JSON.stringify(copy, null, 2), "application/json");
+    save();
+    render();
+  }
+
+  function doCsv() {
+    var rows = [["Datum", "Typ", "Položka", "Částka (Kč)", "Poznámka"]];
+    data.items.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
+      .forEach(function (it) {
+        rows.push([czDate(it.date), it.type === "prijem" ? "Příjem" : "Výdaj", it.desc,
+                   (it.type === "prijem" ? "" : "-") + String(it.amount).replace(".", ","), it.note || ""]);
+      });
+    var csv = rows.map(function (r) {
+      return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(";");
+    }).join("\r\n");
+    download("penize-tabulka-" + todayIso() + ".csv", "﻿" + csv, "text/csv;charset=utf-8");
+  }
+
+  function onFileChosen() {
+    var f = $("fileInput").files[0];
+    $("fileInput").value = "";
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var box = $("restoreBox");
+      box.hidden = false;
+      var parsed = null;
+      try { parsed = normalize(JSON.parse(reader.result)); } catch (e) { parsed = null; }
+      if (!parsed) {
+        pendingImport = null;
+        box.className = "notice danger";
+        box.innerHTML = "<strong>Tento soubor nejde nahrát.</strong> Vyberte prosím soubor zálohy (jmenuje se např. „penize-zaloha-…json“)." +
+          '<div class="btnrow"><button data-action="restore-no">Zavřít</button></div>';
+        return;
+      }
+      pendingImport = parsed;
+      box.className = "notice";
+      box.innerHTML = "<strong>Nahrát zálohu?</strong><br>V záloze je <strong>" + parsed.items.length +
+        "</strong> položek. Současné údaje (" + data.items.length + " položek) se nahradí údaji ze zálohy." +
+        '<div class="btnrow"><button class="btn-blue" data-action="restore-yes">Ano, nahrát zálohu</button>' +
+        '<button data-action="restore-no">Ne, zrušit</button></div>';
+      box.scrollIntoView({ block: "center" });
+    };
+    reader.readAsText(f);
+  }
+
+  function showSettingsConfirm(kind) {
+    var box = $("settingsBox");
+    box.hidden = false;
+    if (kind === "reset") {
+      box.innerHTML = "<strong>Opravdu smazat všechny zápisy?</strong> Tohle nejde vrátit. Doporučujeme nejdřív stáhnout zálohu." +
+        '<div class="btnrow"><button class="btn-red" data-action="confirm-reset">Ano, smazat všechno</button>' +
+        '<button data-action="close-settings-box">Ne, nechat</button></div>';
+    } else {
+      box.innerHTML = "<strong>Načíst ukázková data?</strong> Vaše současné zápisy se nahradí ukázkovými." +
+        '<div class="btnrow"><button class="btn-red" data-action="confirm-sample">Ano, načíst ukázku</button>' +
+        '<button data-action="close-settings-box">Ne, nechat</button></div>';
+    }
+  }
+
+  /* ============================================================
+     Události
+     ============================================================ */
+  var actions = {
+    "start-sample": function () { data = sampleData(); save(); viewMonth = currentYM(); resetForm(); render(); },
+    "start-clean": function () { data = { version: 1, startBalance: 0, lastBackup: null, items: [] }; save(); resetForm(); render(); $("startBal").focus(); },
+
+    "prev-month": function () { viewMonth = addMonths(viewMonth, -1); confirmDeleteId = null; render(); },
+    "next-month": function () { viewMonth = addMonths(viewMonth, 1); confirmDeleteId = null; render(); },
+    "this-month": function () { viewMonth = currentYM(); confirmDeleteId = null; render(); },
+    "goto-start": function () { $("startBal").scrollIntoView({ block: "center" }); $("startBal").focus(); },
+
+    "date-today": function () { $("fDate").value = todayIso(); },
+    "date-yesterday": function () { var d = new Date(); d.setDate(d.getDate() - 1); $("fDate").value = isoDate(d); },
+    "chip": function (btn) {
+      var desc = btn.getAttribute("data-desc");
+      $("fDesc").value = desc;
+      if (!$("fAmount").value.trim()) {
+        var last = lastAmountFor(desc, formType);
+        if (last !== null) {
+          $("fAmount").value = nf2.format(last).replace(/,00$/, "");
+          $("amountHint").textContent = "Předvyplněno podle minula (" + fmtKc(last) + ") – můžete změnit.";
+          $("amountHint").dataset.keep = "1";
+        }
+      }
+      $("fAmount").focus();
+      $("fAmount").select(); // když začne psát, předvyplněná částka se přepíše
+    },
+    "use-last": function (btn) {
+      var n = parseFloat(btn.getAttribute("data-amount"));
+      $("fAmount").value = nf2.format(n).replace(/,00$/, "");
+      $("amountHint").textContent = "= " + fmtKc(n);
+      $("fAmount").focus();
+    },
+    "cancel-edit": function () { resetForm(); $("formOk").textContent = ""; render(); },
+
+    "edit": function (btn) { startEdit(btn.getAttribute("data-id")); },
+    "ask-delete": function (btn) { confirmDeleteId = btn.getAttribute("data-id"); renderList(); },
+    "cancel-delete": function () { confirmDeleteId = null; renderList(); },
+    "confirm-delete": function (btn) {
+      var id = btn.getAttribute("data-id");
+      data.items = data.items.filter(function (x) { return x.id !== id; });
+      if (editingId === id) resetForm();
+      confirmDeleteId = null;
+      save(); render();
+      $("formOk").textContent = "";
+    },
+
+    "backup": doBackup,
+    "csv": doCsv,
+    "restore": function () { $("fileInput").click(); },
+    "restore-yes": function () {
+      if (!pendingImport) return;
+      data = pendingImport; pendingImport = null;
+      save();
+      $("restoreBox").className = "notice";
+      $("restoreBox").innerHTML = "<strong>✓ Záloha byla nahrána.</strong>" +
+        '<div class="btnrow"><button data-action="restore-no">Zavřít</button></div>';
+      viewMonth = currentYM(); resetForm(); render();
+    },
+    "restore-no": function () { pendingImport = null; $("restoreBox").hidden = true; },
+
+    "save-start": function () {
+      var n = parseAmount($("startBal").value, true);
+      if (n === null) { $("startOk").className = "error"; $("startOk").textContent = "Napište částku, např. 12 000."; return; }
+      data.startBalance = n;
+      save(); render();
+      $("startOk").className = "ok";
+      $("startOk").textContent = "✓ Uloženo: na začátku " + fmtKc(n);
+    },
+    "ask-reset": function () { showSettingsConfirm("reset"); },
+    "ask-sample": function () { showSettingsConfirm("sample"); },
+    "close-settings-box": function () { $("settingsBox").hidden = true; },
+    "confirm-reset": function () {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nic */ }
+      data = null; $("settingsBox").hidden = true; resetForm(); render(); window.scrollTo(0, 0);
+    },
+    "confirm-sample": function () {
+      data = sampleData(); save(); $("settingsBox").hidden = true;
+      viewMonth = currentYM(); resetForm(); render(); window.scrollTo(0, 0);
+    }
+  };
+
+  document.addEventListener("click", function (e) {
+    var typeBtn = e.target.closest(".type");
+    if (typeBtn) { formType = typeBtn.getAttribute("data-type"); renderFormType(); return; }
+    var btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    var fn = actions[btn.getAttribute("data-action")];
+    if (fn) { e.preventDefault(); fn(btn); }
+  });
+
+  $("itemForm").addEventListener("submit", submitForm);
+  $("fAmount").addEventListener("input", updateAmountHint);
+  // Při ručním psaní položky jen nabídnout minulou částku (nic se samo nepřepisuje)
+  $("fDesc").addEventListener("change", function () {
+    var desc = $("fDesc").value.trim();
+    if (!desc || $("fAmount").value.trim()) return;
+    var last = lastAmountFor(desc, formType);
+    if (last === null) return;
+    var hint = $("amountHint");
+    hint.innerHTML = "Minule to bylo " + esc(fmtKc(last)) +
+      ' <button type="button" class="small" data-action="use-last" data-amount="' + last + '">Použít ' + esc(fmtKc(last)) + "</button>";
+    hint.dataset.keep = "1";
+  });
+  $("fileInput").addEventListener("change", onFileChosen);
+
+  // Když je aplikace otevřená ve dvou oknech, udržet data stejná
+  window.addEventListener("storage", function (e) {
+    if (e.key !== STORAGE_KEY) return;
+    data = load();
+    render();
+  });
+
+  /* ============================================================
+     Start
+     ============================================================ */
+  data = load();
+  $("fDate").value = todayIso();
+  render();
+})();
+</script>
+</body>
+</html>
