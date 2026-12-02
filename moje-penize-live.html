@@ -1,0 +1,744 @@
+<title>Moje peníze</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and very legible: a money book for an older reader
+   IDEA a household cash book: one ruled page per month, the balance carried from line to line
+   PICTURE the month's balance as a stepped mass, every payment a step, drawn large on the green band
+   COLOUR white ground, ink #0b0b10, signal green band #00a862, mist #eafaf2, red only for money going out
+   TYPE Space Grotesk for figures and titles, Inter for everything read
+   LAYOUT laptop: band with month + big balance left, chart right; then form beside the ledger; phone: title, balance, chart, form, ledger */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07130d);
+--ink:light-dark(#0b0b10,#eaf5ef);
+--soft:light-dark(#4b5058,#a6bbb0);
+--rule:light-dark(#e2e6e4,#1c3127);
+--mist:light-dark(#eafaf2,#0c1f16);
+--field:light-dark(#ffffff,#0a1a12);
+--edge:light-dark(#9aa39f,#4a6658);
+--band:light-dark(#00a862,#0b5e3b);
+--on:light-dark(#04130b,#eafff4);
+--green:light-dark(#00774b,#45e39d);
+--red:light-dark(#c4302a,#ff8579);
+--redsoft:light-dark(#fdecea,#2a1210);
+--focus:light-dark(#0b0b10,#ffffff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 Inter,"Segoe UI",Roboto,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h2{font-size:30px;font-weight:600}
+h3{font-size:22px;font-weight:600}
+p{margin:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:12px;padding:8px 18px;font-weight:600;border:2px solid var(--edge);background:var(--field)}
+button:hover{border-color:var(--ink)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.go.in{background:var(--green);border-color:var(--green);color:light-dark(#fff,#04130b)}
+.go.out{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1a0605)}
+.link{border:0;background:none;padding:8px 10px;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.row-btns{display:flex;flex-wrap:wrap;gap:12px}
+
+/* Green band */
+.top{background:var(--band);color:var(--on);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(20px,3vw,36px))}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px}
+.head h1{font-size:clamp(34px,4.6vw,48px);font-weight:700}
+.status{font-size:15px;font-weight:600}
+.status.bad{background:var(--on);color:var(--band);padding:4px 10px;border-radius:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:22px}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:40px}}
+.months{display:flex;align-items:center;gap:8px}
+.months button{background:transparent;border-color:color-mix(in srgb,var(--on) 45%,transparent);color:var(--on);padding:6px 14px;font-size:16px}
+.months button:hover{border-color:var(--on)}
+.months .cur{flex:1;text-align:center;font-family:"Space Grotesk",sans-serif;font-size:22px;font-weight:600;white-space:nowrap}
+.back{margin-top:6px;text-align:center;min-height:24px}
+.back button{min-height:36px;border:0;background:none;color:var(--on);text-decoration:underline;font-size:15px;padding:4px}
+.big-l{font-size:17px;font-weight:600;margin-top:18px}
+.big{font-size:clamp(52px,7vw,76px);font-weight:700;margin-top:4px}
+.ledger-sum{margin-top:18px;border-top:2px solid var(--on)}
+.ledger-sum div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--on) 30%,transparent);font-size:17px}
+.ledger-sum b{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:600}
+.fig{position:relative;min-height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .area{fill:color-mix(in srgb,var(--on) 16%,transparent)}
+.fig .line{fill:none;stroke:var(--on);stroke-width:3;stroke-linejoin:round}
+.fig .future{fill:none;stroke:var(--on);stroke-width:2;stroke-dasharray:3 6;opacity:.7}
+.fig .grid{stroke:color-mix(in srgb,var(--on) 28%,transparent);stroke-width:1}
+.fig .zero{stroke:var(--on);stroke-width:1.5;stroke-dasharray:6 4}
+.fig text{fill:var(--on);font:500 14px Inter,sans-serif;paint-order:stroke;stroke:var(--band);stroke-width:4px}
+.fig .ann{font-weight:700;font-size:15px}
+.fig .dot-in{fill:var(--on);stroke:var(--band);stroke-width:3}
+.fig .dot-out{fill:var(--band);stroke:var(--on);stroke-width:2}
+.fig .today{stroke:var(--on);stroke-width:1.5}
+.fig-note{font-size:15px;margin-top:6px}
+.welcome{max-width:640px}
+.welcome p{font-size:19px;margin-top:12px}
+.welcome .row-btns{margin-top:22px}
+.welcome .go{background:var(--on);border-color:var(--on);color:var(--band)}
+.welcome button:not(.go){background:transparent;border-color:var(--on);color:var(--on)}
+
+/* Work area */
+.notice{background:var(--mist);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:24px}
+.work{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:960px){.work{grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:48px;align-items:start}.panel{position:sticky;top:16px}}
+.panel{background:var(--mist);border-radius:16px;padding:clamp(18px,2.4vw,28px)}
+.panel.editing{box-shadow:inset 0 0 0 3px var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.seg button{min-height:64px;font-size:20px;font-family:"Space Grotesk",sans-serif;background:var(--field)}
+.seg [data-type=vydaj][aria-pressed=true]{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1a0605)}
+.seg [data-type=prijem][aria-pressed=true]{background:var(--green);border-color:var(--green);color:light-dark(#fff,#04130b)}
+label,.lab{display:block;font-weight:600;margin:18px 0 6px;font-size:17px}
+.opt{font-weight:400;color:var(--soft)}
+input[type=text],input[type=date],input:not([type]){width:100%;min-height:54px;padding:10px 14px;font-size:19px;border:2px solid var(--edge);border-radius:12px;background:var(--field)}
+input:focus{border-color:var(--ink)}
+.daterow{display:flex;flex-wrap:wrap;gap:8px}
+.daterow input{flex:1 1 180px;width:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button{min-height:44px;padding:6px 14px;font-size:16px;font-weight:500;border-width:1.5px}
+.amount{position:relative}
+.amount input{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:600;padding-right:56px}
+.amount span{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:600;color:var(--soft)}
+.hint{font-size:15px;color:var(--soft);margin-top:6px;min-height:22px}
+.err{margin-top:14px;background:var(--redsoft);color:var(--red);border-radius:10px;padding:10px 14px;font-weight:600}
+.save{width:100%;min-height:62px;font-size:20px;margin-top:20px}
+.ok{margin-top:10px;font-weight:600;color:var(--green);min-height:26px;font-size:16px}
+.list-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.list-head span{color:var(--soft);font-size:16px}
+.item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
+.item.editing{background:var(--mist);margin-inline:-12px;padding-inline:12px;border-radius:10px}
+.day{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:600;line-height:1}
+.day small{display:block;font-family:Inter,sans-serif;font-size:13px;font-weight:500;color:var(--soft);margin-top:4px}
+.desc{font-weight:600;font-size:19px;overflow-wrap:anywhere}
+.desc small{display:block;font-weight:400;font-size:15px;color:var(--soft)}
+.amt{font-family:"Space Grotesk",sans-serif;font-size:22px;font-weight:600;text-align:right;white-space:nowrap}
+.amt.in{color:var(--green)}
+.acts{grid-column:2/4;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.acts .link{font-size:15px;color:var(--soft)}
+.confirm{grid-column:1/4;background:var(--redsoft);border-radius:12px;padding:12px 14px;margin-top:8px}
+.confirm .row-btns{margin-top:10px}
+.empty{padding:28px 0;color:var(--soft);font-size:18px}
+.undo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;margin-top:14px;font-size:16px}
+.undo button{background:var(--bg);color:var(--ink);border:0;min-height:42px}
+
+/* Analysis */
+.ana{background:var(--mist)}
+.ana .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+@media(min-width:900px){.ana .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}}
+.ana h2{font-size:26px}
+.ana .sub{color:var(--soft);font-size:16px;margin-top:6px}
+.bars{margin-top:18px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) max-content;gap:12px;align-items:center;padding:7px 0;font-size:16px}
+.bar .t{overflow-wrap:anywhere}
+.bar .tr{height:16px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:4px;overflow:hidden}
+.bar .fl{height:100%;background:var(--red);border-radius:4px}
+.bar .v{font-family:"Space Grotesk",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.mo{display:grid;grid-template-columns:5.6em minmax(0,1fr) max-content;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);font-size:16px}
+.mo.sel{font-weight:700}
+.mo .pair{display:grid;gap:4px}
+.mo .pi,.mo .po{height:10px;border-radius:3px}
+.mo .pi{background:var(--green)}
+.mo .po{background:var(--red)}
+.mo .v{font-family:"Space Grotesk",sans-serif;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:15px;color:var(--soft);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:1px}
+
+/* Backup + settings */
+.foot .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+@media(min-width:900px){.foot .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}}
+.foot h2{font-size:26px;padding-bottom:12px;border-bottom:2px solid var(--ink);margin-bottom:14px}
+.foot p{color:var(--soft);font-size:16px;margin-bottom:14px;max-width:60ch}
+.box{background:var(--mist);border-radius:12px;padding:14px 16px;margin-top:14px}
+.box.danger{background:var(--redsoft)}
+.box .row-btns{margin-top:10px}
+.startrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.startrow .amount{flex:1 1 200px}
+.where{font-size:15px;color:var(--soft);margin-top:28px;border-top:1px solid var(--rule);padding-top:14px}
+@media(max-width:600px){.item{grid-template-columns:48px minmax(0,1fr) auto}.day{font-size:22px}.amt{font-size:19px}.acts{justify-content:flex-start}.fig{min-height:260px}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) max-content}}
+@media(prefers-reduced-motion:no-preference){.fig .line{transition:d .3s}}
+</style>
+
+<header class="top band">
+  <div class="wrap">
+    <div class="head">
+      <h1>Moje peníze</h1>
+      <div id="status" class="status" aria-live="polite">Načítám…</div>
+    </div>
+
+    <section id="welcome" class="welcome" hidden>
+      <p>Sem si zapisujte, kolik peněz přišlo (třeba důchod) a kolik se utratilo: nákupy, léky, elektřina. Zůstatek se spočítá sám.</p>
+      <div class="row-btns">
+        <button class="go" data-a="start-sample">Vyzkoušet s ukázkou</button>
+        <button data-a="start-clean">Začít načisto</button>
+      </div>
+      <p id="welcomeMsg" class="fig-note"></p>
+    </section>
+
+    <div id="hero" class="hero" hidden>
+      <div>
+        <div class="months">
+          <button data-a="prev" aria-label="Předchozí měsíc">‹</button>
+          <div class="cur" id="monthName"></div>
+          <button data-a="next" aria-label="Další měsíc">›</button>
+        </div>
+        <div class="back"><button id="toNow" data-a="now">Zpět na tento měsíc</button></div>
+        <div class="big-l" id="bigLabel">Na konci měsíce zbývá</div>
+        <div class="big num" id="bigValue"></div>
+        <div class="ledger-sum" id="sums"></div>
+      </div>
+      <div>
+        <div class="fig" id="fig" role="img" aria-label="Graf zůstatku během měsíce"></div>
+        <div class="fig-note" id="figNote"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="app" hidden>
+  <section class="band">
+    <div class="wrap">
+      <div id="backupWarn" class="notice" hidden>
+        <span id="backupWarnText"></span>
+        <button class="go" data-a="backup">Stáhnout zálohu</button>
+      </div>
+      <div class="work">
+        <form class="panel" id="form" novalidate autocomplete="off">
+          <h2 id="formTitle">Zapsat</h2>
+          <div class="seg" role="group" aria-label="Co zapisujete">
+            <button type="button" data-type="vydaj" aria-pressed="true">− Výdaj</button>
+            <button type="button" data-type="prijem" aria-pressed="false">+ Příjem</button>
+          </div>
+
+          <label for="fDate">Datum</label>
+          <div class="daterow">
+            <input type="date" id="fDate">
+            <button type="button" data-a="today">Dnes</button>
+            <button type="button" data-a="yesterday">Včera</button>
+          </div>
+
+          <label for="fDesc">Co to bylo</label>
+          <div class="chips" id="chips"></div>
+          <input id="fDesc" type="text" list="descList" maxlength="60" placeholder="např. Nákup v Albertu">
+          <datalist id="descList"></datalist>
+
+          <label for="fAmount">Kolik</label>
+          <div class="amount"><input id="fAmount" type="text" inputmode="decimal" placeholder="0"><span>Kč</span></div>
+          <div class="hint" id="hint"></div>
+
+          <label for="fNote">Poznámka <span class="opt">(nemusíte)</span></label>
+          <input id="fNote" type="text" maxlength="120" placeholder="např. za leden">
+
+          <div id="err" class="err" role="alert" hidden></div>
+          <button type="submit" class="go out save" id="saveBtn">Uložit výdaj</button>
+          <div class="row-btns"><button type="button" class="link" id="cancelEdit" data-a="cancel-edit" hidden>Zrušit úpravu</button></div>
+          <div class="ok" id="ok" aria-live="polite"></div>
+        </form>
+
+        <section>
+          <div class="list-head"><h2 id="listTitle">Položky</h2><span id="listCount"></span></div>
+          <div id="undo"></div>
+          <div id="list"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="band ana">
+    <div class="wrap">
+      <div>
+        <h2 id="catTitle">Kam peníze odešly</h2>
+        <p class="sub" id="catSub"></p>
+        <div class="bars" id="cats"></div>
+      </div>
+      <div>
+        <h2>Posledních šest měsíců</h2>
+        <p class="sub">Co přišlo a co odešlo, vpravo rozdíl.</p>
+        <div class="legend"><span><i style="background:var(--green)"></i>přišlo</span><span><i style="background:var(--red)"></i>odešlo</span></div>
+        <div class="bars" id="half"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band foot">
+    <div class="wrap">
+      <div>
+        <h2>Záloha</h2>
+        <p>Záloha je soubor, který si uložíte do počítače nebo na flashku. Když se něco pokazí, všechno se z něj obnoví.</p>
+        <p id="backupInfo"></p>
+        <div class="row-btns">
+          <button class="go" data-a="backup">Stáhnout zálohu</button>
+          <button data-a="restore">Nahrát zálohu</button>
+          <button data-a="csv">Tabulka pro Excel</button>
+        </div>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <div id="restoreBox" class="box" hidden></div>
+      </div>
+      <div>
+        <h2>Nastavení</h2>
+        <label for="startBal" class="lab" style="margin-top:0">Peníze na začátku <span class="opt">(kolik jste měl, než jste začal zapisovat)</span></label>
+        <div class="startrow">
+          <div class="amount"><input id="startBal" type="text" inputmode="decimal"><span>Kč</span></div>
+          <button class="go" data-a="save-start">Uložit</button>
+        </div>
+        <div class="ok" id="startOk" aria-live="polite"></div>
+        <div class="row-btns">
+          <button class="link" data-a="ask-sample">Načíst ukázková data</button>
+          <button class="link" data-a="ask-reset">Smazat všechno</button>
+        </div>
+        <div id="settingsBox" class="box danger" hidden></div>
+        <p class="where" id="where"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+"use strict";
+const LS_KEY = "moje-penize-v1";
+const BACKUP_DAYS = 30;
+const MONTHS = ["leden","únor","březen","duben","květen","červen","červenec","srpen","září","říjen","listopad","prosinec"];
+const MONTHS_IN = ["lednu","únoru","březnu","dubnu","květnu","červnu","červenci","srpnu","září","říjnu","listopadu","prosinci"];
+const WD = ["neděle","pondělí","úterý","středa","čtvrtek","pátek","sobota"];
+const QUICK = {
+  prijem: ["Důchod","Vrácené peníze","Dar","Jiný příjem"],
+  vydaj: ["Nákup potravin","Léky","Elektřina","Plyn","Nájem","Telefon","Doprava","Lékař"]
+};
+const nf0 = new Intl.NumberFormat("cs-CZ",{maximumFractionDigits:0});
+const nf2 = new Intl.NumberFormat("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2});
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const todayIso = () => iso(new Date());
+const nowYM = () => todayIso().slice(0,7);
+const addM = (ym,n) => { const d = new Date(+ym.slice(0,4), +ym.slice(5,7)-1+n, 1); return d.getFullYear()+"-"+pad(d.getMonth()+1); };
+const mName = ym => MONTHS[+ym.slice(5,7)-1];
+const mLabel = ym => { const m = mName(ym); return m[0].toUpperCase()+m.slice(1)+" "+ym.slice(0,4); };
+const pIso = s => new Date(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
+const czDate = s => { const d = pIso(s); return d.getDate()+". "+(d.getMonth()+1)+". "+d.getFullYear(); };
+const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toH = kc => Math.round(kc*100);
+const fmtH = (h,sign) => { const a = Math.abs(h); const s = (a%100 ? nf2.format(a/100) : nf0.format(a/100))+" Kč"; return h<0 ? "− "+s : (sign && h>0 ? "+ "+s : s); };
+const fmtKc = kc => fmtH(toH(kc));
+const plain = n => nf2.format(n).replace(/,00$/,"");
+function parseAmount(str, allowNeg){
+  const s = String(str||"").replace(/[\s  ]/g,"").replace(/kč/i,"").replace(",",".");
+  if (!(allowNeg ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/).test(s)) return null;
+  const n = parseFloat(s);
+  if (!isFinite(n) || n > 1e8 || (!allowNeg && n <= 0)) return null;
+  return n;
+}
+function validItem(it){
+  return it && typeof it.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.date) &&
+    (it.type === "prijem" || it.type === "vydaj") && typeof it.desc === "string" && it.desc.trim() &&
+    typeof it.amount === "number" && isFinite(it.amount) && it.amount > 0;
+}
+function cleanItem(it){
+  return { id: typeof it.id === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(it.id) ? it.id : newId(),
+    date: it.date, type: it.type, desc: it.desc.trim().slice(0,60),
+    amount: Math.round(it.amount*100)/100, note: typeof it.note === "string" ? it.note.slice(0,120) : "" };
+}
+function normalize(d){
+  if (!d || typeof d !== "object" || !Array.isArray(d.items) || !d.items.every(validItem)) return null;
+  return { startBalance: typeof d.startBalance === "number" && isFinite(d.startBalance) ? d.startBalance : 0,
+    lastBackup: typeof d.lastBackup === "string" ? d.lastBackup : null, items: d.items.map(cleanItem) };
+}
+
+/* ---------- Store: page database when available, this browser otherwise ---------- */
+const S = { mode: "loading", items: [], settings: null, savedAt: null, failed: false, db: null };
+function persistLocal(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify({version:1, startBalance:S.settings?.startBalance||0, lastBackup:S.settings?.lastBackup||null, items:S.items})); S.failed = false; S.savedAt = new Date(); }
+  catch(e){ S.failed = true; }
+}
+async function write(fn){
+  try { await fn(); S.failed = false; S.savedAt = new Date(); }
+  catch(e){ S.failed = true; renderStatus(); throw e; }
+  renderStatus();
+}
+const store = {
+  async putItem(it){
+    if (S.mode === "db") return write(() => S.db.collection("items").doc(it.id).set(it));
+    const i = S.items.findIndex(x => x.id === it.id);
+    if (i >= 0) S.items[i] = it; else S.items.push(it);
+    persistLocal(); render();
+  },
+  async delItem(id){
+    if (S.mode === "db") return write(() => S.db.collection("items").doc(id).delete());
+    S.items = S.items.filter(x => x.id !== id); persistLocal(); render();
+  },
+  async setSettings(patch){
+    const next = Object.assign({startBalance:0, lastBackup:null}, S.settings||{}, patch);
+    if (S.mode === "db") return write(() => S.db.doc("settings/main").set(next));
+    S.settings = next; persistLocal(); render();
+  },
+  async replaceAll(settings, items, progress){
+    if (S.mode === "db"){
+      const keep = new Set(items.map(i => i.id));
+      const old = S.items.filter(i => !keep.has(i.id));
+      let n = 0; const total = old.length + items.length;
+      for (const it of old){ await write(() => S.db.collection("items").doc(it.id).delete()); progress && progress(++n,total); }
+      for (const it of items){ await write(() => S.db.collection("items").doc(it.id).set(it)); progress && progress(++n,total); }
+      if (settings) await write(() => S.db.doc("settings/main").set(settings));
+      else await write(() => S.db.doc("settings/main").delete());
+      return;
+    }
+    S.items = items.slice(); S.settings = settings;
+    if (settings) persistLocal(); else { try { localStorage.removeItem(LS_KEY); } catch(e){} }
+    render();
+  }
+};
+function startLocal(){
+  S.mode = "local";
+  try { const raw = localStorage.getItem(LS_KEY); const d = raw && normalize(JSON.parse(raw));
+    if (d){ S.items = d.items; S.settings = {startBalance:d.startBalance, lastBackup:d.lastBackup}; } } catch(e){}
+  render();
+}
+async function boot(){
+  let db = null;
+  try { db = window.claude?.use ? await window.claude.use("db") : null; } catch(e){ db = null; }
+  if (!db) return startLocal();
+  S.db = db; S.mode = "db";
+  S.mode = "loading";
+  const got = {items:false, set:false}, sure = {items:false, set:false};
+  const slow = setTimeout(() => { if (!(sure.items && sure.set)) $("status").textContent = "Data se zatím nedaří načíst…"; }, 10000);
+  const arrived = (k, snap) => {
+    got[k] = true; if (!snap.metadata.fromCache) sure[k] = true;
+    if (sure.items && sure.set) clearTimeout(slow);
+    if (got.items && got.set){ S.mode = "db"; render(); }
+  };
+  const fail = () => { clearTimeout(slow); S.failed = true; renderStatus(); };
+  db.collection("items").onSnapshot(snap => {
+    S.items = snap.docs.map(d => d.data()).filter(validItem).map(cleanItem);
+    arrived("items", snap);
+  }, fail);
+  db.doc("settings/main").onSnapshot(snap => {
+    S.settings = snap.exists ? snap.data() : null;
+    arrived("set", snap);
+  }, fail);
+}
+
+/* ---------- Calculations ---------- */
+const signedH = it => it.type === "prijem" ? toH(it.amount) : -toH(it.amount);
+function stats(ym){
+  let open = toH(S.settings?.startBalance||0), inc = 0, out = 0, earlier = false;
+  for (const it of S.items){
+    if (it.date < ym+"-01"){ open += signedH(it); earlier = true; }
+    else if (it.date.slice(0,7) === ym){ if (it.type === "prijem") inc += toH(it.amount); else out += toH(it.amount); }
+  }
+  return {open, inc, out, close: open+inc-out, earlier};
+}
+const monthItems = ym => S.items.filter(it => it.date.slice(0,7) === ym);
+function lastAmountFor(desc,type){
+  const k = desc.trim().toLowerCase(); let best = null;
+  for (const it of S.items) if (it.type === type && it.desc.toLowerCase() === k && (!best || it.date >= best.date)) best = it;
+  return best ? best.amount : null;
+}
+function frequent(type){
+  const c = {}; for (const it of S.items) if (it.type === type) c[it.desc] = (c[it.desc]||0)+1;
+  return Object.keys(c).sort((a,b) => c[b]-c[a]);
+}
+
+/* ---------- View state ---------- */
+let view = nowYM(), ftype = "vydaj", editId = null, confirmId = null, lastDeleted = null;
+
+/* ---------- Render ---------- */
+function render(){
+  renderStatus();
+  if (S.mode === "loading") return;
+  const started = !!S.settings;
+  $("welcome").hidden = started; $("hero").hidden = !started; $("app").hidden = !started;
+  if (!started) return;
+  renderHero(); renderList(); renderForm(); renderAnalysis(); renderBackup();
+}
+function renderStatus(){
+  const el = $("status");
+  if (S.mode === "loading"){ el.textContent = "Načítám…"; return; }
+  el.className = "status" + (S.failed ? " bad" : "");
+  if (S.failed){ el.textContent = "Pozor: poslední změnu se nepodařilo uložit"; return; }
+  const t = S.savedAt ? " v "+pad(S.savedAt.getHours())+":"+pad(S.savedAt.getMinutes()) : "";
+  el.textContent = S.savedAt ? "Uloženo"+t : (S.mode === "db" ? "Vše je uloženo" : "Ukládá se v tomto prohlížeči");
+}
+function renderHero(){
+  const s = stats(view), cur = nowYM();
+  $("monthName").textContent = mLabel(view);
+  document.querySelector("[data-a=prev]").textContent = "‹ " + mName(addM(view,-1));
+  document.querySelector("[data-a=next]").textContent = mName(addM(view,1)) + " ›";
+  $("toNow").hidden = view === cur;
+  $("bigLabel").textContent = view === cur ? "Teď zbývá" : (view < cur ? "Na konci měsíce zbylo" : "Na konci měsíce zbude");
+  $("bigValue").textContent = fmtH(s.close);
+  $("sums").innerHTML =
+    `<div><span>Na začátku měsíce</span><b class="num">${fmtH(s.open)}</b></div>`+
+    `<div><span>Přišlo</span><b class="num">${fmtH(s.inc,true)}</b></div>`+
+    `<div><span>Odešlo</span><b class="num">${s.out ? fmtH(-s.out) : fmtH(0)}</b></div>`;
+  drawChart();
+}
+let ro = null;
+function drawChart(){
+  const box = $("fig");
+  if (!ro){ ro = new ResizeObserver(() => drawChart()); ro.observe(box); }
+  const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const s = stats(view), y0 = +view.slice(0,4), m0 = +view.slice(5,7)-1;
+  const days = new Date(y0, m0+1, 0).getDate(), cur = nowYM();
+  const lastDay = view < cur ? days : (view === cur ? new Date().getDate() : 0);
+  const byDay = Array(days+2).fill(0);
+  for (const it of monthItems(view)) byDay[+it.date.slice(8,10)] += signedH(it);
+  const bal = [s.open]; for (let d = 1; d <= days; d++) bal[d] = bal[d-1] + byDay[d];
+  let lo = Math.min(0, ...bal), hi = Math.max(0, ...bal);
+  if (hi - lo < 100000) hi = lo + 100000;
+  const raw = (hi-lo)/3, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1,2,2.5,5,10].map(k => k*mag).find(k => k >= raw);
+  lo = Math.floor(lo/step)*step; hi = Math.ceil(hi/step)*step;
+  const L = 6, R = W < 520 ? 58 : 74, T = 30, B = 32;
+  const x = d => L + (d-1)/days*(W-L-R), y = v => T + (hi-v)/(hi-lo)*(H-T-B);
+  let svg = "";
+  for (let v = lo; v <= hi+1; v += step){
+    const lab = v === 0 ? "0 Kč" : step % 100000 === 0 ? nf0.format(v/100000)+" tis." : nf0.format(v/100);
+    svg += `<line class="grid" x1="${L}" x2="${W-R+8}" y1="${y(v)}" y2="${y(v)}"/><text x="${W-R+14}" y="${y(v)+5}">${esc(lab)}</text>`;
+  }
+  if (lo < 0) svg += `<line class="zero" x1="${L}" x2="${W-R+8}" y1="${y(0)}" y2="${y(0)}"/>`;
+  const ticks = W < 520 ? [1,15,days] : [1,8,15,22,days];
+  for (const d of ticks) svg += `<text x="${x(d+.5)}" y="${H-8}" text-anchor="middle">${d}.</text>`;
+  if (lastDay > 0){
+    let p = `M${x(1)},${y(s.open)}`;
+    for (let d = 1; d <= lastDay; d++){ if (byDay[d]) p += `H${x(d)}V${y(bal[d])}`; }
+    p += `H${x(lastDay+1)}`;
+    const base = y(lo < 0 ? 0 : lo);
+    svg += `<path class="area" d="${p}V${base}H${x(1)}Z"/><path class="line" d="${p}"/>`;
+    if (lastDay < days) svg += `<path class="future" d="M${x(lastDay+1)},${y(bal[lastDay])}H${x(days+1)}"/>`;
+    if (view === cur) svg += `<line class="today" x1="${x(lastDay+1)}" x2="${x(lastDay+1)}" y1="${T-8}" y2="${H-B}"/><text x="${x(lastDay+1)}" y="${T-14}" text-anchor="${lastDay > days-4 ? "end" : "middle"}">dnes</text>`;
+    let big = null;
+    for (const it of monthItems(view)){
+      const d = +it.date.slice(8,10); if (d > lastDay) continue;
+      svg += `<circle class="${it.type === "prijem" ? "dot-in" : "dot-out"}" cx="${x(d)}" cy="${y(bal[d])}" r="${it.type === "prijem" ? 6 : 4}"/>`;
+      if (!big || it.amount > big.amount) big = it;
+    }
+    if (big){
+      const d = +big.date.slice(8,10), px = x(d), py = y(bal[d]), pb = y(bal[d-1]);
+      const left = px > 190, tall = Math.abs(py-pb) > 44;
+      const tx = px + (left ? -12 : 12), ty = tall ? (py+pb)/2+5 : (py > T+40 ? py-16 : py+26);
+      svg += `<text class="ann" x="${tx}" y="${ty}" text-anchor="${left?"end":"start"}">${esc(big.desc)} ${big.type === "prijem" ? "+" : "−"}${esc(nf0.format(big.amount))}</text>`;
+    }
+  } else {
+    svg += `<path class="future" d="M${x(1)},${y(s.open)}H${x(days+1)}"/>`;
+  }
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+  const n = monthItems(view).length;
+  $("figNote").textContent = lastDay === 0 ? "Tento měsíc ještě nezačal." :
+    `Zůstatek den po dni. Plné tečky jsou příjmy, prázdné výdaje (${n} ${n === 1 ? "položka" : n < 5 && n > 0 ? "položky" : "položek"}).`;
+}
+function renderList(){
+  const items = monthItems(view).sort((a,b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+  $("listTitle").textContent = "Položky v " + MONTHS_IN[+view.slice(5,7)-1];
+  $("listCount").textContent = items.length ? `${items.length} ${items.length === 1 ? "položka" : items.length < 5 ? "položky" : "položek"}` : "";
+  $("undo").innerHTML = lastDeleted ? `<div class="undo"><span>Smazáno: ${esc(lastDeleted.desc)} ${esc(fmtKc(lastDeleted.amount))}</span><button data-a="undo">Vrátit zpět</button></div>` : "";
+  if (!items.length){ $("list").innerHTML = `<p class="empty">V ${MONTHS_IN[+view.slice(5,7)-1]} zatím nic není zapsáno. Vlevo můžete přidat první položku.</p>`; return; }
+  $("list").innerHTML = items.map(it => {
+    const d = pIso(it.date), inc = it.type === "prijem";
+    const acts = confirmId === it.id
+      ? `<div class="confirm"><strong>Opravdu smazat „${esc(it.desc)}“ (${esc(fmtKc(it.amount))})?</strong><div class="row-btns"><button class="go out" data-a="del" data-id="${esc(it.id)}">Ano, smazat</button><button data-a="keep">Ne, nechat</button></div></div>`
+      : `<div class="acts"><button class="link" data-a="edit" data-id="${esc(it.id)}">Upravit</button><button class="link" data-a="ask-del" data-id="${esc(it.id)}">Smazat</button></div>`;
+    return `<div class="item${editId === it.id ? " editing" : ""}"><div class="day">${d.getDate()}.<small>${WD[d.getDay()]}</small></div>`+
+      `<div class="desc">${esc(it.desc)}${it.note ? `<small>${esc(it.note)}</small>` : ""}</div>`+
+      `<div class="amt${inc ? " in" : ""}">${inc ? "+ " : "− "}${esc(fmtKc(it.amount))}</div>${acts}</div>`;
+  }).join("");
+}
+function renderForm(){
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === ftype));
+  const sb = $("saveBtn");
+  sb.className = "go save " + (ftype === "prijem" ? "in" : "out");
+  sb.textContent = editId ? "Uložit změny" : (ftype === "prijem" ? "Uložit příjem" : "Uložit výdaj");
+  $("formTitle").textContent = editId ? "Upravit položku" : "Zapsat";
+  $("cancelEdit").hidden = !editId;
+  $("form").classList.toggle("editing", !!editId);
+  const list = QUICK[ftype].slice();
+  for (const d of frequent(ftype)) if (list.length < QUICK[ftype].length+4 && !list.some(x => x.toLowerCase() === d.toLowerCase())) list.push(d);
+  $("chips").innerHTML = list.map(d => `<button type="button" data-a="chip" data-desc="${esc(d)}">${esc(d)}</button>`).join("");
+  const all = new Set([...S.items.map(i => i.desc), ...QUICK.prijem, ...QUICK.vydaj]);
+  $("descList").innerHTML = [...all].sort((a,b) => a.localeCompare(b,"cs")).map(d => `<option value="${esc(d)}">`).join("");
+}
+function renderAnalysis(){
+  const out = monthItems(view).filter(i => i.type === "vydaj");
+  const g = {};
+  for (const it of out){ const k = it.desc.trim(); g[k] = (g[k]||0) + toH(it.amount); }
+  let rows = Object.entries(g).sort((a,b) => b[1]-a[1]);
+  if (rows.length > 7){ const rest = rows.slice(6).reduce((s,r) => s+r[1], 0); rows = rows.slice(0,6).concat([["Ostatní", rest]]); }
+  const total = out.reduce((s,i) => s+toH(i.amount), 0), max = rows.length ? rows[0][1] : 1;
+  $("catTitle").textContent = "Kam peníze odešly v " + MONTHS_IN[+view.slice(5,7)-1];
+  $("catSub").textContent = total ? `Celkem ${fmtH(total)}. Největší položka je ${rows[0][0].toLowerCase()}, ${Math.round(rows[0][1]/total*100)} % všech výdajů.` : "Tento měsíc zatím žádné výdaje.";
+  $("cats").innerHTML = rows.map(([k,v]) => `<div class="bar"><span class="t">${esc(k)}</span><div class="tr"><div class="fl" style="width:${(v/max*100).toFixed(1)}%"></div></div><span class="v">${esc(fmtH(v))}</span></div>`).join("");
+  const ms = []; for (let i = 5; i >= 0; i--) ms.push(addM(view,-i));
+  const data = ms.map(ym => { const s = stats(ym); return {ym, inc:s.inc, out:s.out}; });
+  const mx = Math.max(1, ...data.map(d => Math.max(d.inc,d.out)));
+  $("half").innerHTML = data.map(d => `<div class="mo${d.ym === view ? " sel" : ""}"><span>${esc(mName(d.ym))}</span><div class="pair"><div class="pi" style="width:${(d.inc/mx*100).toFixed(1)}%"></div><div class="po" style="width:${(d.out/mx*100).toFixed(1)}%"></div></div><span class="v">${d.inc||d.out ? esc(fmtH(d.inc-d.out,true)) : "–"}</span></div>`).join("");
+}
+function renderBackup(){
+  const lb = S.settings?.lastBackup ? new Date(S.settings.lastBackup) : null;
+  $("backupInfo").textContent = lb ? "Poslední záloha: " + czDate(iso(lb)) + "." : "Zálohu jste zatím nestáhl.";
+  const old = !lb || Date.now()-lb.getTime() > BACKUP_DAYS*864e5;
+  $("backupWarn").hidden = !(S.items.length && old);
+  $("backupWarnText").textContent = lb ? `Poslední záloha je starší než ${BACKUP_DAYS} dní.` : "Zatím nemáte žádnou zálohu. Je dobré si ji občas stáhnout.";
+  if (document.activeElement !== $("startBal")) $("startBal").value = plain(S.settings?.startBalance||0);
+  $("where").textContent = S.mode === "db"
+    ? "Data se ukládají přímo v této stránce. Vidí je každý, komu odkaz nasdílíte, takže ho dávejte jen rodině."
+    : "Data se ukládají jen v tomto prohlížeči. Pro přenos jinam použijte zálohu.";
+}
+
+/* ---------- Form ---------- */
+function resetForm(keepDate){
+  editId = null;
+  if (!keepDate) $("fDate").value = todayIso();
+  $("fDesc").value = ""; $("fAmount").value = ""; $("fNote").value = "";
+  $("hint").textContent = ""; $("err").hidden = true;
+}
+function showErr(msg, id){ $("err").textContent = msg; $("err").hidden = false; $("ok").textContent = ""; if (id) $(id).focus(); }
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault(); $("err").hidden = true;
+  const date = $("fDate").value, desc = $("fDesc").value.trim(), amount = parseAmount($("fAmount").value), note = $("fNote").value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return showErr("Vyberte prosím datum.", "fDate");
+  if (!desc) return showErr("Napište, co to bylo, třeba „Nákup“ nebo „Důchod“.", "fDesc");
+  if (amount === null) return showErr("Napište částku v korunách, třeba 450.", "fAmount");
+  const wasEdit = !!editId;
+  const item = { id: editId || newId(), date, type: ftype, desc, amount, note };
+  $("saveBtn").disabled = true;
+  try { await store.putItem(item); }
+  catch(e){ $("saveBtn").disabled = false; return showErr("Uložení se nepovedlo. Zkuste to prosím znovu."); }
+  $("saveBtn").disabled = false;
+  view = date.slice(0,7); resetForm(true); render();
+  $("ok").textContent = (wasEdit ? "Změny uloženy: " : "Uloženo: ") + desc + " " + (ftype === "prijem" ? "+ " : "− ") + fmtKc(amount) + ", " + czDate(date);
+});
+$("fAmount").addEventListener("input", () => {
+  const v = $("fAmount").value.trim(), n = parseAmount(v);
+  $("hint").textContent = !v ? "" : n === null ? "Napište jen číslo, třeba 450 nebo 1250,50" : "= " + fmtKc(n);
+});
+$("fDesc").addEventListener("change", () => {
+  const d = $("fDesc").value.trim(); if (!d || $("fAmount").value.trim()) return;
+  const last = lastAmountFor(d, ftype); if (last === null) return;
+  $("fAmount").value = plain(last); $("hint").textContent = "Předvyplněno podle minula, můžete změnit.";
+});
+
+/* ---------- Files ---------- */
+async function offer(filename, text, mime){
+  let dl = null;
+  try { dl = window.claude?.use ? await window.claude.use("downloads") : null; } catch(e){}
+  if (dl){ try { await dl.save({filename, data:new Blob([text],{type:mime})}); return true; } catch(e){ return e && e.code !== "declined" ? null : false; } }
+  const url = URL.createObjectURL(new Blob([text],{type:mime})), a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000); return true;
+}
+async function doBackup(){
+  const copy = {app:"Moje peníze", version:1, startBalance:S.settings?.startBalance||0, lastBackup:new Date().toISOString(), items:S.items};
+  const ok = await offer("penize-zaloha-"+todayIso()+".json", JSON.stringify(copy,null,2), "application/json");
+  if (ok) await store.setSettings({lastBackup: copy.lastBackup}).catch(() => {});
+  else if (ok === null) $("backupInfo").textContent = "Soubor se tady nedá uložit. Otevřete stránku v prohlížeči na počítači.";
+}
+function doCsv(){
+  const rows = [["Datum","Typ","Položka","Částka (Kč)","Poznámka"]].concat(
+    S.items.slice().sort((a,b) => a.date < b.date ? -1 : 1).map(it => [czDate(it.date), it.type === "prijem" ? "Příjem" : "Výdaj", it.desc, (it.type === "prijem" ? "" : "-")+String(it.amount).replace(".",","), it.note||""]));
+  offer("penize-tabulka-"+todayIso()+".csv", "﻿"+rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\r\n"), "text/csv");
+}
+let pending = null;
+$("file").addEventListener("change", () => {
+  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let p = null; try { p = normalize(JSON.parse(r.result)); } catch(e){}
+    const box = $("restoreBox"); box.hidden = false;
+    if (!p){ pending = null; box.innerHTML = `<strong>Tento soubor nejde nahrát.</strong> Vyberte soubor zálohy, jmenuje se třeba „penize-zaloha-….json“.<div class="row-btns"><button data-a="restore-no">Zavřít</button></div>`; return; }
+    pending = p;
+    box.innerHTML = `<strong>Nahrát zálohu?</strong> V záloze je ${p.items.length} položek. Současných ${S.items.length} položek se nahradí.<div class="row-btns"><button class="go" data-a="restore-yes">Ano, nahrát</button><button data-a="restore-no">Ne, zrušit</button></div>`;
+  };
+  r.readAsText(f);
+});
+function sample(){
+  const now = new Date(), items = [];
+  for (let back = 2; back >= 0; back--){
+    const f = new Date(now.getFullYear(), now.getMonth()-back, 1), y = f.getFullYear(), m = f.getMonth()+1;
+    const add = (day,type,desc,amount,note) => { if (back === 0 && day > now.getDate()) return; items.push({id:newId()+items.length, date:`${y}-${pad(m)}-${pad(day)}`, type, desc, amount, note:note||""}); };
+    add(1,"vydaj","Nákup v pekárně",86); add(3,"vydaj","Nájem",6500,"včetně služeb"); add(5,"vydaj","Nákup v Albertu",684);
+    add(8,"vydaj","Léky",450,"lékárna u náměstí"); add(10,"prijem","Důchod",18500); add(12,"vydaj","Elektřina",1200,"záloha");
+    add(14,"vydaj","Nákup v Albertu",923); add(18,"vydaj","Telefon",300); add(21,"vydaj","Nákup potravin",1245); add(25,"vydaj","Plyn",950);
+    if (back === 1) add(27,"prijem","Dar",1000,"od vnoučat");
+  }
+  return items;
+}
+async function loadSample(msgEl){
+  const items = sample();
+  try {
+    await store.replaceAll({startBalance:12000, lastBackup:null}, items, (n,t) => { msgEl.textContent = `Ukládám ukázku ${n} z ${t}…`; });
+    msgEl.textContent = "";
+  } catch(e){ msgEl.textContent = "Ukázku se nepodařilo uložit. Zkuste to prosím znovu."; }
+  view = nowYM(); resetForm(); render();
+}
+
+/* ---------- Actions ---------- */
+const A = {
+  "start-sample": () => loadSample($("welcomeMsg")),
+  "start-clean": async () => { await store.setSettings({startBalance:0}).catch(() => { $("welcomeMsg").textContent = "Nepodařilo se uložit."; }); resetForm(); render(); $("startBal").focus(); },
+  prev: () => { view = addM(view,-1); confirmId = null; render(); },
+  next: () => { view = addM(view,1); confirmId = null; render(); },
+  now: () => { view = nowYM(); confirmId = null; render(); },
+  today: () => { $("fDate").value = todayIso(); },
+  yesterday: () => { const d = new Date(); d.setDate(d.getDate()-1); $("fDate").value = iso(d); },
+  chip: b => {
+    const d = b.dataset.desc; $("fDesc").value = d;
+    if (!$("fAmount").value.trim()){ const last = lastAmountFor(d, ftype); if (last !== null){ $("fAmount").value = plain(last); $("hint").textContent = "Předvyplněno podle minula (" + fmtKc(last) + "), můžete změnit."; } }
+    $("fAmount").focus(); $("fAmount").select();
+  },
+  "cancel-edit": () => { resetForm(); $("ok").textContent = ""; render(); },
+  edit: b => {
+    const it = S.items.find(x => x.id === b.dataset.id); if (!it) return;
+    editId = it.id; confirmId = null; ftype = it.type;
+    $("fDate").value = it.date; $("fDesc").value = it.desc; $("fAmount").value = plain(it.amount); $("fNote").value = it.note||"";
+    $("err").hidden = true; $("ok").textContent = ""; $("hint").textContent = "";
+    render(); $("form").scrollIntoView({block:"start", behavior:"smooth"}); $("fAmount").focus({preventScroll:true});
+  },
+  "ask-del": b => { confirmId = b.dataset.id; renderList(); },
+  keep: () => { confirmId = null; renderList(); },
+  del: async b => {
+    const it = S.items.find(x => x.id === b.dataset.id); confirmId = null;
+    if (!it) return renderList();
+    if (editId === it.id) resetForm();
+    try { await store.delItem(it.id); lastDeleted = it; } catch(e){}
+    render();
+  },
+  undo: async () => { const it = lastDeleted; lastDeleted = null; if (it) await store.putItem(it).catch(() => {}); render(); },
+  backup: doBackup, csv: doCsv,
+  restore: () => $("file").click(),
+  "restore-no": () => { pending = null; $("restoreBox").hidden = true; },
+  "restore-yes": async () => {
+    if (!pending) return; const p = pending; pending = null; const box = $("restoreBox");
+    try {
+      await store.replaceAll({startBalance:p.startBalance, lastBackup:p.lastBackup}, p.items, (n,t) => { box.textContent = `Nahrávám ${n} z ${t}…`; });
+      box.innerHTML = `<strong>Záloha je nahraná.</strong><div class="row-btns"><button data-a="restore-no">Zavřít</button></div>`;
+    } catch(e){ box.innerHTML = `<strong>Nahrání se nedokončilo.</strong> Zkuste to prosím znovu.<div class="row-btns"><button data-a="restore-no">Zavřít</button></div>`; }
+    view = nowYM(); resetForm(); render();
+  },
+  "save-start": async () => {
+    const n = parseAmount($("startBal").value, true), ok = $("startOk");
+    if (n === null){ ok.style.color = "var(--red)"; ok.textContent = "Napište částku, třeba 12 000."; return; }
+    try { await store.setSettings({startBalance:n}); ok.style.color = ""; ok.textContent = "Uloženo: na začátku " + fmtKc(n) + "."; }
+    catch(e){ ok.style.color = "var(--red)"; ok.textContent = "Nepodařilo se uložit."; }
+  },
+  "ask-reset": () => { const b = $("settingsBox"); b.hidden = false; b.innerHTML = `<strong>Opravdu smazat všechny zápisy?</strong> Nejde to vrátit. Nejdřív si radši stáhněte zálohu.<div class="row-btns"><button class="go out" data-a="reset">Ano, smazat všechno</button><button data-a="close-box">Ne, nechat</button></div>`; },
+  "ask-sample": () => { const b = $("settingsBox"); b.hidden = false; b.innerHTML = `<strong>Načíst ukázková data?</strong> Současné zápisy se nahradí ukázkou.<div class="row-btns"><button class="go out" data-a="sample">Ano, načíst ukázku</button><button data-a="close-box">Ne, nechat</button></div>`; },
+  "close-box": () => { $("settingsBox").hidden = true; },
+  reset: async () => { const b = $("settingsBox"); try { await store.replaceAll(null, [], (n,t) => { b.textContent = `Mažu ${n} z ${t}…`; }); } catch(e){} b.hidden = true; lastDeleted = null; resetForm(); render(); scrollTo(0,0); },
+  sample: async () => { const b = $("settingsBox"); await loadSample(b); b.hidden = true; scrollTo(0,0); }
+};
+document.addEventListener("click", e => {
+  const t = e.target.closest(".seg button");
+  if (t){ ftype = t.dataset.type; renderForm(); return; }
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const fn = A[b.dataset.a]; if (fn){ e.preventDefault(); fn(b); }
+});
+$("fDate").value = todayIso();
+render();
+boot();
+}
+</script>
