@@ -153,6 +153,10 @@ input:focus{border-color:var(--ink)}
 @media(min-width:900px){.foot .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}}
 .foot h2{font-size:26px;padding-bottom:12px;border-bottom:2px solid var(--ink);margin-bottom:14px}
 .foot p{color:var(--soft);font-size:16px;margin-bottom:14px;max-width:60ch}
+.zip{background:var(--band);color:var(--on);border-radius:16px;padding:20px;margin-bottom:18px}
+.zip .go{background:var(--on);border-color:var(--on);color:var(--band);min-height:58px;font-size:19px;width:100%}
+.zip p{color:var(--on);margin:12px 0 0}
+.zip .hint{color:var(--on);font-weight:600;min-height:0}
 .box{background:var(--mist);border-radius:12px;padding:14px 16px;margin-top:14px}
 .box.danger{background:var(--redsoft)}
 .box .row-btns{margin-top:10px}
@@ -267,11 +271,15 @@ input:focus{border-color:var(--ink)}
   <section class="band foot">
     <div class="wrap">
       <div>
-        <h2>Záloha</h2>
-        <p>Záloha je soubor, který si uložíte do počítače nebo na flashku. Když se něco pokazí, všechno se z něj obnoví.</p>
+        <h2>Stažení a záloha</h2>
+        <div class="zip">
+          <button class="go" data-a="zip">Stáhnout jako ZIP do PC</button>
+          <p>Jeden soubor, ve kterém je celá aplikace i se zápisy, záloha, tabulka pro Excel a návod. Na počítači ho stačí rozbalit a aplikaci otevřít dvojklikem. Funguje i bez internetu.</p>
+          <div class="hint" id="zipMsg" aria-live="polite"></div>
+        </div>
         <p id="backupInfo"></p>
         <div class="row-btns">
-          <button class="go" data-a="backup">Stáhnout zálohu</button>
+          <button data-a="backup">Stáhnout zálohu</button>
           <button data-a="restore">Nahrát zálohu</button>
           <button data-a="csv">Tabulka pro Excel</button>
         </div>
@@ -397,6 +405,10 @@ function startLocal(){
   S.mode = "local";
   try { const raw = localStorage.getItem(LS_KEY); const d = raw && normalize(JSON.parse(raw));
     if (d){ S.items = d.items; S.settings = {startBalance:d.startBalance, lastBackup:d.lastBackup}; } } catch(e){}
+  if (!S.settings && window.__SEED){
+    const d = normalize(window.__SEED);
+    if (d){ S.items = d.items; S.settings = {startBalance:d.startBalance, lastBackup:d.lastBackup}; persistLocal(); }
+  }
   render();
 }
 async function boot(){
@@ -623,11 +635,12 @@ $("fDesc").addEventListener("change", () => {
 });
 
 /* ---------- Files ---------- */
-async function offer(filename, text, mime){
+async function offer(filename, content, mime){
+  const blob = content instanceof Blob ? content : new Blob([content],{type:mime});
   let dl = null;
   try { dl = window.claude?.use ? await window.claude.use("downloads") : null; } catch(e){}
-  if (dl){ try { await dl.save({filename, data:new Blob([text],{type:mime})}); return true; } catch(e){ return e && e.code !== "declined" ? null : false; } }
-  const url = URL.createObjectURL(new Blob([text],{type:mime})), a = document.createElement("a");
+  if (dl){ try { await dl.save({filename, data:blob}); return true; } catch(e){ return e && e.code !== "declined" ? null : false; } }
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000); return true;
 }
@@ -637,10 +650,52 @@ async function doBackup(){
   if (ok) await store.setSettings({lastBackup: copy.lastBackup}).catch(() => {});
   else if (ok === null) $("backupInfo").textContent = "Soubor se tady nedá uložit. Otevřete stránku v prohlížeči na počítači.";
 }
-function doCsv(){
+function csvText(){
   const rows = [["Datum","Typ","Položka","Částka (Kč)","Poznámka"]].concat(
     S.items.slice().sort((a,b) => a.date < b.date ? -1 : 1).map(it => [czDate(it.date), it.type === "prijem" ? "Příjem" : "Výdaj", it.desc, (it.type === "prijem" ? "" : "-")+String(it.amount).replace(".",","), it.note||""]));
-  offer("penize-tabulka-"+todayIso()+".csv", "﻿"+rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\r\n"), "text/csv");
+  return "﻿"+rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+}
+function doCsv(){ offer("penize-tabulka-"+todayIso()+".csv", csvText(), "text/csv"); }
+function loadZipLib(){
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+    s.onload = () => window.JSZip ? res(window.JSZip) : rej(); s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+async function doZip(){
+  const msg = $("zipMsg"), btn = document.querySelector("[data-a=zip]"), day = todayIso();
+  msg.textContent = "Připravuji soubor…"; btn.disabled = true;
+  try {
+    const JSZip = await loadZipLib();
+    const backup = {app:"Moje peníze", version:1, startBalance:S.settings?.startBalance||0, lastBackup:new Date().toISOString(), items:S.items};
+    let app = null;
+    try { const r = await fetch("moje-penize.html", {cache:"no-store"}); if (r.ok) app = await r.text(); } catch(e){}
+    const zip = new JSZip(), f = zip.folder("Moje penize");
+    if (app) f.file("Moje penize.html",
+      '<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<style>body{margin:0}[hidden]{display:none!important}</style></head><body><script>window.__SEED=' +
+      JSON.stringify(backup).replace(/</g,"\\u003c") + '<\/script>' + app + '</body></html>');
+    f.file("penize-zaloha-"+day+".json", JSON.stringify(backup,null,2));
+    f.file("penize-tabulka-"+day+".csv", csvText());
+    f.file("Navod.txt", [
+      "Moje peníze: jak to spustit na počítači", "",
+      "1. Rozbalte tento ZIP (pravým tlačítkem myši, Extrahovat vše).",
+      "2. Otevřete dvojklikem soubor „Moje penize.html“. Spustí se v prohlížeči.",
+      `3. Při prvním otevření se do aplikace samy nahrají zápisy ke dni ${czDate(day)} (${S.items.length} položek).`,
+      "4. Další zápisy se ukládají v tomto prohlížeči na tomto počítači. Občas si stáhněte zálohu.", "",
+      "Soubor penize-zaloha-….json je záloha. Dá se nahrát zpět tlačítkem „Nahrát zálohu“.",
+      "Soubor penize-tabulka-….csv se otevře v Excelu."].join("\r\n"));
+    const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE"});
+    const ok = await offer("moje-penize-"+day+".zip", blob, "application/zip");
+    if (ok){
+      msg.textContent = app ? "Hotovo. ZIP najdete ve složce Stažené soubory." : "Hotovo. Aplikaci samotnou se přibalit nepodařilo, ZIP obsahuje jen data a návod.";
+      await store.setSettings({lastBackup: backup.lastBackup}).catch(() => {});
+    } else msg.textContent = ok === null ? "Soubor se tady nedá uložit. Otevřete stránku v prohlížeči na počítači." : "Stažení bylo zrušeno.";
+  } catch(e){ msg.textContent = "ZIP se nepodařilo připravit. Zkontrolujte připojení k internetu a zkuste to znovu."; }
+  btn.disabled = false;
 }
 let pending = null;
 $("file").addEventListener("change", () => {
@@ -708,7 +763,7 @@ const A = {
     render();
   },
   undo: async () => { const it = lastDeleted; lastDeleted = null; if (it) await store.putItem(it).catch(() => {}); render(); },
-  backup: doBackup, csv: doCsv,
+  backup: doBackup, csv: doCsv, zip: doZip,
   restore: () => $("file").click(),
   "restore-no": () => { pending = null; $("restoreBox").hidden = true; },
   "restore-yes": async () => {
