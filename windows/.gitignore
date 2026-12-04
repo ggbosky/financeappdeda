@@ -1,0 +1,5 @@
+build/
+dist/
+*.syso
+web/index.html
+web/icon.png

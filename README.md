@@ -20,3 +20,15 @@ Jednoduchá aplikace na zapisování příjmů a výdajů v Kč. Je to jeden sou
 ## Soubory
 - Záloha: `penize-zaloha-RRRR-MM-DD.json` (dá se nahrát zpět).
 - Tabulka pro Excel: `penize-tabulka-RRRR-MM-DD.csv` (jen pro prohlížení, zpět se nenahrává).
+
+## Program pro Windows (Moje penize.exe)
+Živá verze (`moje-penize-live.html`) má tlačítko **Stáhnout jako ZIP do PC**. ZIP obsahuje:
+- `Moje penize.exe`: spustí se dvojklikem a otevře aplikaci v prohlížeči. Běží jen na tomto počítači a internet nepotřebuje.
+- `data.json`: zápisy. Program je sem ukládá při každé změně.
+- `zalohy/`: kopie dat. Každý den, kdy se něco změní, přibude jedna; drží se posledních 120. Při „Smazat všechno“ se data odloží sem.
+- `Navod.txt`: postup pro spuštění.
+
+Program je bez digitálního podpisu, takže Windows při prvním spuštění zobrazí varování („Další informace“ → „Přesto spustit“).
+
+Zdrojové kódy jsou ve složce `windows/`. Sestavení (potřebuje Go a Python s Pillow):
+`windows/build.sh` → `windows/dist/program.json`, který se zveřejňuje spolu se stránkou.

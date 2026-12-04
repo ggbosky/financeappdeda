@@ -206,6 +206,9 @@ input:focus{border-color:var(--ink)}
 <main id="app" hidden>
   <section class="band">
     <div class="wrap">
+      <div id="closedWarn" class="notice" hidden>
+        <span><strong>Program Moje peníze se mezitím zavřel.</strong> Aby se zápisy ukládaly, spusťte znovu soubor Moje penize.exe a tuto stránku nechte otevřenou.</span>
+      </div>
       <div id="backupWarn" class="notice" hidden>
         <span id="backupWarnText"></span>
         <button class="go" data-a="backup">Stáhnout zálohu</button>
@@ -272,9 +275,9 @@ input:focus{border-color:var(--ink)}
     <div class="wrap">
       <div>
         <h2>Stažení a záloha</h2>
-        <div class="zip">
+        <div class="zip" id="zipBox">
           <button class="go" data-a="zip">Stáhnout jako ZIP do PC</button>
-          <p>Jeden soubor, ve kterém je celá aplikace i se zápisy, záloha, tabulka pro Excel a návod. Na počítači ho stačí rozbalit a aplikaci otevřít dvojklikem. Funguje i bez internetu.</p>
+          <p>Program pro Windows (Moje penize.exe) i se všemi zápisy, složka se zálohou a návod. Stačí ZIP rozbalit a program spustit dvojklikem. Funguje bez internetu a každý den si sám uloží zálohu.</p>
           <div class="hint" id="zipMsg" aria-live="polite"></div>
         </div>
         <p id="backupInfo"></p>
@@ -374,16 +377,16 @@ const store = {
     if (S.mode === "db") return write(() => S.db.collection("items").doc(it.id).set(it));
     const i = S.items.findIndex(x => x.id === it.id);
     if (i >= 0) S.items[i] = it; else S.items.push(it);
-    persistLocal(); render();
+    await persist(); render();
   },
   async delItem(id){
     if (S.mode === "db") return write(() => S.db.collection("items").doc(id).delete());
-    S.items = S.items.filter(x => x.id !== id); persistLocal(); render();
+    S.items = S.items.filter(x => x.id !== id); await persist(); render();
   },
   async setSettings(patch){
     const next = Object.assign({startBalance:0, lastBackup:null}, S.settings||{}, patch);
     if (S.mode === "db") return write(() => S.db.doc("settings/main").set(next));
-    S.settings = next; persistLocal(); render();
+    S.settings = next; await persist(); render();
   },
   async replaceAll(settings, items, progress){
     if (S.mode === "db"){
@@ -397,10 +400,41 @@ const store = {
       return;
     }
     S.items = items.slice(); S.settings = settings;
-    if (settings) persistLocal(); else { try { localStorage.removeItem(LS_KEY); } catch(e){} }
+    if (S.mode === "file"){
+      if (settings) await persist();
+      else await write(async () => { const r = await fetch("/api/data", {method:"DELETE", headers:{"X-Moje-Penize":"1"}}); if (!r.ok) throw new Error(r.status); });
+    }
+    else if (settings) persistLocal(); else { try { localStorage.removeItem(LS_KEY); } catch(e){} }
     render();
   }
 };
+/* Inside the Windows program: data lives in data.json next to the .exe */
+const snapshot = () => ({app:"Moje peníze", version:1, startBalance:S.settings?.startBalance||0, lastBackup:S.settings?.lastBackup||null, items:S.items});
+let fileQueue = Promise.resolve();
+function persist(){
+  if (S.mode !== "file"){ persistLocal(); return Promise.resolve(); }
+  const body = JSON.stringify(snapshot(), null, 1);
+  const job = fileQueue.then(() => write(async () => {
+    const r = await fetch("/api/data", {method:"PUT", headers:{"Content-Type":"application/json","X-Moje-Penize":"1"}, body});
+    if (!r.ok) throw new Error(r.status);
+  }));
+  fileQueue = job.catch(() => {});
+  return job;
+}
+async function ping(){
+  try { const r = await fetch("/api/ping", {cache:"no-store"}); return r.ok && (await r.text()) === "moje-penize"; } catch(e){ return false; }
+}
+async function startFile(){
+  S.mode = "file";
+  try {
+    const r = await fetch("/api/data", {cache:"no-store"});
+    if (r.status === 200){ const d = normalize(await r.json()); if (d){ S.items = d.items; S.settings = {startBalance:d.startBalance, lastBackup:d.lastBackup}; } else S.failed = true; }
+  } catch(e){ S.failed = true; }
+  render();
+  const alive = async () => { const ok = await ping(); $("closedWarn").hidden = ok; };
+  setInterval(alive, 20000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) alive(); });
+}
 function startLocal(){
   S.mode = "local";
   try { const raw = localStorage.getItem(LS_KEY); const d = raw && normalize(JSON.parse(raw));
@@ -412,6 +446,7 @@ function startLocal(){
   render();
 }
 async function boot(){
+  if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && await ping()) return startFile();
   let db = null;
   try { db = window.claude?.use ? await window.claude.use("db") : null; } catch(e){ db = null; }
   if (!db) return startLocal();
@@ -474,7 +509,7 @@ function renderStatus(){
   el.className = "status" + (S.failed ? " bad" : "");
   if (S.failed){ el.textContent = "Pozor: poslední změnu se nepodařilo uložit"; return; }
   const t = S.savedAt ? " v "+pad(S.savedAt.getHours())+":"+pad(S.savedAt.getMinutes()) : "";
-  el.textContent = S.savedAt ? "Uloženo"+t : (S.mode === "db" ? "Vše je uloženo" : "Ukládá se v tomto prohlížeči");
+  el.textContent = S.savedAt ? (S.mode === "file" ? "Uloženo v počítači" : "Uloženo")+t : (S.mode === "local" ? "Ukládá se v tomto prohlížeči" : "Vše je uloženo");
 }
 function renderHero(){
   const s = stats(view), cur = nowYM();
@@ -593,11 +628,14 @@ function renderBackup(){
   const lb = S.settings?.lastBackup ? new Date(S.settings.lastBackup) : null;
   $("backupInfo").textContent = lb ? "Poslední záloha: " + czDate(iso(lb)) + "." : "Zálohu jste zatím nestáhl.";
   const old = !lb || Date.now()-lb.getTime() > BACKUP_DAYS*864e5;
-  $("backupWarn").hidden = !(S.items.length && old);
+  $("backupWarn").hidden = !(S.items.length && old) || S.mode === "file";
+  $("zipBox").hidden = S.mode !== "db";
   $("backupWarnText").textContent = lb ? `Poslední záloha je starší než ${BACKUP_DAYS} dní.` : "Zatím nemáte žádnou zálohu. Je dobré si ji občas stáhnout.";
   if (document.activeElement !== $("startBal")) $("startBal").value = plain(S.settings?.startBalance||0);
   $("where").textContent = S.mode === "db"
     ? "Data se ukládají přímo v této stránce. Vidí je každý, komu odkaz nasdílíte, takže ho dávejte jen rodině."
+    : S.mode === "file"
+    ? "Zápisy se ukládají do souboru data.json ve složce programu. Každý den se navíc sama uloží kopie do složky zalohy."
     : "Data se ukládají jen v tomto prohlížeči. Pro přenos jinam použijte zálohu.";
 }
 
@@ -671,27 +709,17 @@ async function doZip(){
   try {
     const JSZip = await loadZipLib();
     const backup = {app:"Moje peníze", version:1, startBalance:S.settings?.startBalance||0, lastBackup:new Date().toISOString(), items:S.items};
-    let app = null;
-    try { const r = await fetch("moje-penize.html", {cache:"no-store"}); if (r.ok) app = await r.text(); } catch(e){}
-    const zip = new JSZip(), f = zip.folder("Moje penize");
-    if (app) f.file("Moje penize.html",
-      '<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>body{margin:0}[hidden]{display:none!important}</style></head><body><script>window.__SEED=' +
-      JSON.stringify(backup).replace(/</g,"\\u003c") + '<\/script>' + app + '</body></html>');
-    f.file("penize-zaloha-"+day+".json", JSON.stringify(backup,null,2));
-    f.file("penize-tabulka-"+day+".csv", csvText());
-    f.file("Navod.txt", [
-      "Moje peníze: jak to spustit na počítači", "",
-      "1. Rozbalte tento ZIP (pravým tlačítkem myši, Extrahovat vše).",
-      "2. Otevřete dvojklikem soubor „Moje penize.html“. Spustí se v prohlížeči.",
-      `3. Při prvním otevření se do aplikace samy nahrají zápisy ke dni ${czDate(day)} (${S.items.length} položek).`,
-      "4. Další zápisy se ukládají v tomto prohlížeči na tomto počítači. Občas si stáhněte zálohu.", "",
-      "Soubor penize-zaloha-….json je záloha. Dá se nahrát zpět tlačítkem „Nahrát zálohu“.",
-      "Soubor penize-tabulka-….csv se otevře v Excelu."].join("\r\n"));
-    const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE"});
-    const ok = await offer("moje-penize-"+day+".zip", blob, "application/zip");
+    const r = await fetch("program.json", {cache:"no-store"});
+    if (!r.ok) throw new Error("program " + r.status);
+    msg.textContent = "Přibaluji vaše zápisy…";
+    const zip = await JSZip.loadAsync((await r.json()).zip, {base64:true}), f = zip.folder("Moje penize");
+    const json = JSON.stringify(backup, null, 1);
+    f.file("data.json", json);
+    f.file("zalohy/penize-zaloha-"+day+".json", json);
+    const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE", compressionOptions:{level:6}});
+    const ok = await offer("Moje-penize-"+day+".zip", blob, "application/zip");
     if (ok){
-      msg.textContent = app ? "Hotovo. ZIP najdete ve složce Stažené soubory." : "Hotovo. Aplikaci samotnou se přibalit nepodařilo, ZIP obsahuje jen data a návod.";
+      msg.textContent = `Hotovo. ZIP je ve složce Stažené soubory, uvnitř je program a ${S.items.length} zápisů.`;
       await store.setSettings({lastBackup: backup.lastBackup}).catch(() => {});
     } else msg.textContent = ok === null ? "Soubor se tady nedá uložit. Otevřete stránku v prohlížeči na počítači." : "Stažení bylo zrušeno.";
   } catch(e){ msg.textContent = "ZIP se nepodařilo připravit. Zkontrolujte připojení k internetu a zkuste to znovu."; }

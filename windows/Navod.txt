@@ -1,0 +1,26 @@
+MOJE PENÍZE – NÁVOD
+
+1. ROZBALTE ZIP
+   Klikněte na stažený ZIP pravým tlačítkem myši a vyberte „Extrahovat vše…“
+   a potom „Extrahovat“. Složku „Moje penize“ si dejte třeba do Dokumentů.
+
+2. SPUSŤTE PROGRAM
+   Ve složce dvakrát klikněte na „Moje penize.exe“.
+   Otevře se prohlížeč a v něm vaše peníze. Internet není potřeba.
+
+3. POPRVÉ MŮŽE WINDOWS VAROVAT
+   Může se objevit modré okno „Systém Windows ochránil váš počítač“.
+   Klikněte na „Další informace“ a potom na „Přesto spustit“. Stačí jednou.
+   Program je bez digitálního podpisu, proto se Windows ptá.
+
+4. KDE JSOU ZÁPISY
+   Všechno se ukládá samo do souboru data.json v této složce.
+   Každý den se navíc kopie uloží do složky „zalohy“.
+   Složku Moje penize nemažte. Když ji celou zkopírujete na flashku,
+   máte zálohu všeho.
+
+5. ZÁSTUPCE NA PLOCHU
+   Klikněte na „Moje penize.exe“ pravým tlačítkem, vyberte
+   „Zobrazit další možnosti“ → „Odeslat“ → „Plocha (vytvořit zástupce)“.
+
+Když stránku v prohlížeči zavřete, program se po chvíli sám ukončí.
