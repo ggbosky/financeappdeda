@@ -629,7 +629,7 @@ function renderBackup(){
   $("backupInfo").textContent = lb ? "Poslední záloha: " + czDate(iso(lb)) + "." : "Zálohu jste zatím nestáhl.";
   const old = !lb || Date.now()-lb.getTime() > BACKUP_DAYS*864e5;
   $("backupWarn").hidden = !(S.items.length && old) || S.mode === "file";
-  $("zipBox").hidden = S.mode !== "db";
+  $("zipBox").hidden = S.mode === "file";
   $("backupWarnText").textContent = lb ? `Poslední záloha je starší než ${BACKUP_DAYS} dní.` : "Zatím nemáte žádnou zálohu. Je dobré si ji občas stáhnout.";
   if (document.activeElement !== $("startBal")) $("startBal").value = plain(S.settings?.startBalance||0);
   $("where").textContent = S.mode === "db"
@@ -716,13 +716,22 @@ async function doZip(){
     const json = JSON.stringify(backup, null, 1);
     f.file("data.json", json);
     f.file("zalohy/penize-zaloha-"+day+".json", json);
+    // Zápisy jdou i na konec samotného .exe, aby se neztratily, ani když se program spustí přímo ze ZIPu.
+    const exeFile = f.file("Moje penize.exe");
+    if (!exeFile) throw new Error("program missing");
+    const exe = await exeFile.async("uint8array"), data = new TextEncoder().encode(json);
+    const tail = new TextEncoder().encode("\nMOJE-PENIZE-DATA::" + String(data.length).padStart(12,"0") + "\n");
+    const joined = new Uint8Array(exe.length + data.length + tail.length);
+    joined.set(exe, 0); joined.set(data, exe.length); joined.set(tail, exe.length + data.length);
+    f.file("Moje penize.exe", joined, {binary:true, unixPermissions:0o755});
     const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE", compressionOptions:{level:6}});
+    msg.textContent = "Potvrďte prosím uložení souboru v okně, které se objevilo.";
     const ok = await offer("Moje-penize-"+day+".zip", blob, "application/zip");
     if (ok){
       msg.textContent = `Hotovo. ZIP je ve složce Stažené soubory, uvnitř je program a ${S.items.length} zápisů.`;
       await store.setSettings({lastBackup: backup.lastBackup}).catch(() => {});
-    } else msg.textContent = ok === null ? "Soubor se tady nedá uložit. Otevřete stránku v prohlížeči na počítači." : "Stažení bylo zrušeno.";
-  } catch(e){ msg.textContent = "ZIP se nepodařilo připravit. Zkontrolujte připojení k internetu a zkuste to znovu."; }
+    } else msg.textContent = ok === null ? "Tady se soubor uložit nedá. Otevřete stránku v prohlížeči na počítači (Chrome, Edge) a zkuste to znovu." : "Stažení bylo zrušeno. Zkuste to znovu a v okně klikněte na uložení.";
+  } catch(e){ msg.textContent = "ZIP se nepodařilo připravit. Zkontrolujte připojení k internetu a zkuste to znovu."; console.error("zip", e); }
   btn.disabled = false;
 }
 let pending = null;

@@ -3,6 +3,8 @@ MOJE PENÍZE – NÁVOD
 1. ROZBALTE ZIP
    Klikněte na stažený ZIP pravým tlačítkem myši a vyberte „Extrahovat vše…“
    a potom „Extrahovat“. Složku „Moje penize“ si dejte třeba do Dokumentů.
+   (Když program spustíte rovnou ze ZIPu, sám se i se zápisy uloží
+   do Dokumentů, do složky „Moje penize“, a spustí se odtamtud.)
 
 2. SPUSŤTE PROGRAM
    Ve složce dvakrát klikněte na „Moje penize.exe“.

@@ -49,15 +49,17 @@ type app struct {
 }
 
 func main() {
-	dir, err := exeDir()
+	exe, dir, err := exePath()
 	if err != nil {
 		fail("Nepodařilo se zjistit, kde program leží.\n\n" + err.Error())
 	}
+	embedded := readEmbedded(exe)
 	if runsFromTemp(dir) {
-		fail("Program je spuštěný přímo ze ZIPu.\n\n" +
-			"Nejdřív ZIP rozbalte: klikněte na něj pravým tlačítkem myši, vyberte „Extrahovat vše“ " +
-			"a potom spusťte Moje penize.exe z rozbalené složky. Jinak by se zápisy neuložily.")
+		// Spuštěno přímo ze ZIPu: program se sám přesune do Dokumentů a spustí se odtamtud.
+		installFromZip(exe, dir, embedded)
+		return
 	}
+	seedIfFirstRun(dir, embedded)
 
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", preferredPort))
 	if err != nil {
@@ -277,25 +279,140 @@ func writeAtomic(path string, b []byte) error {
 
 func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
 
-func exeDir() (string, error) {
+func exePath() (string, string, error) {
 	p, err := os.Executable()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if r, err := filepath.EvalSymlinks(p); err == nil {
 		p = r
 	}
-	return filepath.Dir(p), nil
+	return p, filepath.Dir(p), nil
 }
 
-// Průzkumník Windows spouští program z nerozbaleného ZIPu v dočasné složce.
+// Průzkumník Windows (i 7-Zip) spouští program z nerozbaleného ZIPu v dočasné složce.
 func runsFromTemp(dir string) bool {
 	tmp, err := filepath.EvalSymlinks(os.TempDir())
 	if err != nil {
 		tmp = os.TempDir()
 	}
 	rel, err := filepath.Rel(strings.ToLower(tmp), strings.ToLower(dir))
-	return err == nil && !strings.HasPrefix(rel, "..")
+	if err == nil && !strings.HasPrefix(rel, "..") {
+		return true
+	}
+	return strings.Contains(strings.ToLower(dir), `\appdata\local\temp\`)
+}
+
+// Zápisy přibalené přímo na konec .exe (dělá to stránka při stahování ZIPu),
+// aby se neztratily, ani když se ze ZIPu vybalí jen samotný program.
+// Konec souboru: data + "\nMOJE-PENIZE-DATA::" + délka (12 číslic) + "\n".
+const trailerTag = "\nMOJE-PENIZE-DATA::"
+const trailerLen int64 = int64(len(trailerTag) + 12 + 1)
+
+func readEmbedded(exe string) []byte {
+	f, err := os.Open(exe)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || st.Size() < trailerLen {
+		return nil
+	}
+	tail := make([]byte, trailerLen)
+	if _, err := f.ReadAt(tail, st.Size()-trailerLen); err != nil || !bytes.HasPrefix(tail, []byte(trailerTag)) {
+		return nil
+	}
+	var n int64
+	if _, err := fmt.Sscanf(string(tail[len(trailerTag):len(trailerTag)+12]), "%d", &n); err != nil || n <= 0 || n > maxBody || n > st.Size()-trailerLen {
+		return nil
+	}
+	b := make([]byte, n)
+	if _, err := f.ReadAt(b, st.Size()-trailerLen-n); err != nil || !json.Valid(b) {
+		return nil
+	}
+	return b
+}
+
+// Při úplně prvním spuštění (ještě není data.json ani složka zalohy)
+// se použijí zápisy přibalené v programu.
+func seedIfFirstRun(dir string, embedded []byte) {
+	if embedded == nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(dir, "data.json")); err == nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(dir, "zalohy")); err == nil {
+		return
+	}
+	if writeAtomic(filepath.Join(dir, "data.json"), embedded) == nil {
+		os.MkdirAll(filepath.Join(dir, "zalohy"), 0o755)
+		writeAtomic(filepath.Join(dir, "zalohy", "penize-zaloha-"+time.Now().Format("2006-01-02")+".json"), embedded)
+	}
+}
+
+func installFromZip(exe, from string, embedded []byte) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fail("Rozbalte prosím ZIP (pravým tlačítkem, „Extrahovat vše“) a spusťte program z rozbalené složky.")
+	}
+	base := filepath.Join(home, "Documents")
+	if st, err := os.Stat(base); err != nil || !st.IsDir() {
+		base = home
+	}
+	target := filepath.Join(base, "Moje penize")
+	if err := os.MkdirAll(filepath.Join(target, "zalohy"), 0o755); err != nil {
+		fail("Program se nepodařilo uložit do Dokumentů.\n\nRozbalte prosím ZIP ručně (pravým tlačítkem, „Extrahovat vše“).\n\n" + err.Error())
+	}
+
+	data := embedded
+	if b, err := os.ReadFile(filepath.Join(from, "data.json")); err == nil && json.Valid(b) {
+		data = b
+	}
+	day := time.Now().Format("2006-01-02")
+	existing := filepath.Join(target, "data.json")
+	msg := "Program Moje peníze je uložený ve složce:\n\n" + target + "\n\n"
+	if _, err := os.Stat(existing); err == nil {
+		// Už tam zápisy jsou: nepřepisujeme je, ty ze ZIPu jen odložíme do záloh.
+		if data != nil {
+			writeAtomic(filepath.Join(target, "zalohy", "ze-zipu-"+day+".json"), data)
+		}
+		msg += "Vaše dosavadní zápisy zůstaly beze změny. Zápisy ze staženého ZIPu jsou pro jistotu ve složce zalohy.\n\n"
+	} else if data != nil {
+		writeAtomic(existing, data)
+		writeAtomic(filepath.Join(target, "zalohy", "penize-zaloha-"+day+".json"), data)
+	}
+
+	newExe := filepath.Join(target, "Moje penize.exe")
+	if err := copyFile(exe, newExe); err != nil {
+		if !isOurs(preferredPort) { // běžící program soubor drží; jinak je to opravdová chyba
+			fail("Program se nepodařilo uložit do Dokumentů.\n\nRozbalte prosím ZIP ručně (pravým tlačítkem, „Extrahovat vše“).\n\n" + err.Error())
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(from, "Navod.txt")); err == nil {
+		os.WriteFile(filepath.Join(target, "Navod.txt"), b, 0o644)
+	}
+
+	info(msg + "Příště ho spouštějte odtamtud: otevřete Dokumenty, složku „Moje penize“ a dvakrát klikněte na „Moje penize.exe“.")
+	if isOurs(preferredPort) {
+		openBrowser(fmt.Sprintf("http://127.0.0.1:%d/", preferredPort))
+		return
+	}
+	if err := startDetached(newExe, target); err != nil {
+		fail("Program se nepodařilo spustit.\n\n" + err.Error())
+	}
+}
+
+func copyFile(src, dst string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := writeAtomic(dst, b); err != nil {
+		return err
+	}
+	return os.Chmod(dst, 0o755) // na Windows bez významu, jinde nutné ke spuštění
 }
 
 func isOurs(port int) bool {
