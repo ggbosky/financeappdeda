@@ -1,6 +1,13 @@
-"""Z živé stránky (moje-penize-live.html) udělá stránku pro program .exe:
-písma se načtou z programu místo z internetu a přidá se kostra dokumentu."""
-import re, sys
+"""Z živé stránky (moje-penize-live.html) udělá stránku, která jde otevřít
+dvojklikem z počítače (Moje penize.html):
+- písma se načtou ze složky pisma vedle stránky místo z internetu,
+- přidá se kostra dokumentu,
+- za <body> se vloží značka <!--SEED-->, na jejíž místo dá živá stránka
+  při stahování ZIPu zápisy.
+
+Použití: python3 offline/make_page.py moje-penize-live.html offline/dist/app.html
+"""
+import os, re, sys
 
 src, dst = sys.argv[1], sys.argv[2]
 html = open(src, encoding="utf-8").read()
@@ -11,17 +18,20 @@ faces = []
 for fam, file, weights in [("Inter", "inter", "400 700"), ("Space Grotesk", "spacegrotesk", "500 700")]:
     for sub, rng in [("latin-ext", EXT), ("latin", LATIN)]:
         faces.append(f"@font-face{{font-family:'{fam}';font-style:normal;font-weight:{weights};font-display:swap;"
-                     f"src:url(fonts/{file}-{sub}.woff2) format('woff2');unicode-range:{rng}}}")
+                     f"src:url(pisma/{file}-{sub}.woff2) format('woff2');unicode-range:{rng}}}")
 
 links = re.compile(r'<link rel="preconnect"[^>]*>\s*<link href="https://fonts\.googleapis\.com[^>]*>\s*')
 if not links.search(html):
     sys.exit("make_page: odkazy na Google Fonts nenalezeny")
 html = links.sub("<style>" + "".join(faces) + "</style>\n", html, count=1)
 html = html.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', "")
+if "<!--SEED-->" in html:
+    sys.exit("make_page: značka <!--SEED--> už ve stránce je")
 
 page = ('<!doctype html><html lang="cs"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<link rel="icon" href="icon.png">'
         '<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>'
-        '</head><body>' + html + '</body></html>\n')
+        '</head><body><!--SEED-->\n' + html + '</body></html>\n')
+os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
 open(dst, "w", encoding="utf-8").write(page)
+print("make_page:", dst, len(page.encode("utf-8")), "B")
